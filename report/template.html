@@ -103,7 +103,7 @@ footer { color: var(--faint); font-size: 0.8rem; }
     <header>
       <div class="eyebrow">Where the time goes</div>
       <h2>Mean warm time per stage</h2>
-      <p class="muted">The flow transformers are close to parity. The sparse VAE decoders and the host offload that 32 GB of HBM forces make up most of the TPU gap.</p>
+      <p class="muted">The two high-resolution flows are within about 20% of the A100. The sparse-structure and low-resolution flows are 1.7–2.1× slower (about 5 s per asset, which matters for small assets). The sparse VAE decoders and the host offload that 32 GB of HBM forces make up most of the remaining gap.</p>
     </header>
     <div class="panel">
       <div class="legend" id="leg-stages"></div>
@@ -229,7 +229,7 @@ const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); for (c
   document.getElementById('verdict').textContent =
     `The full TRELLIS.2 image-to-3D pipeline runs on a single TPU v6e chip through TorchTPU, with every PyTorch stage of the original on the TPU. ` +
     `Repeating an input, it is ${fmt(slower, 1)}× slower than the original CUDA implementation on an A100 80GB and costs ${fmt(t.cost_per_asset / b.cost_per_asset, 1)}× as much per asset. ` +
-    `The flow transformers are within about 20% of the A100; the gap comes from the sparse 3D decoders and from host offloading that 32 GB of HBM requires. ` +
+    `The two high-resolution flow transformers, which dominate the work, are within about 20% of the A100; the smaller flows are 1.7–2.1× slower, and most of the gap comes from the sparse 3D decoders and from host offloading that 32 GB of HBM requires. ` +
     `A never-seen input takes ${fmt(t.first_mean / 60, 0)} minutes on average, almost all of it XLA compilation.`;
   const tiles = [
     ['Warm speed vs A100 original', fmt(t.speed_vs_baseline, 2) + '×', `geomean over 8 images · median ${fmt(t.warm_median, 0)} s vs ${fmt(b.warm_median, 0)} s`],
@@ -405,7 +405,7 @@ table('tbl-why', ['behaviour', 'measured', 'effect before fix', 'what the port d
   ['Gather / scatter cost grows with the source table, not the rows gathered', '1M-row gather: 1.9 ms from a 2M-row table, 6.5 ms from 16M', 'One conv at 14.8M voxels: 25.6 s in 1M-row chunks, 0.9 s unchunked', 'Unchunked gathers; one batched lookup for all 27 kernel offsets'],
   ['Multi-dimensional boolean-mask indexing lowers badly', '(N,3,4,3)[(N,3) mask] at 4M voxels: 49 s, ~21 GB', 'Mesh extraction ran out of HBM', '1-D nonzero on the flattened mask + row gathers, same order'],
   ['repeat_interleave, 2-D nonzero, searchsorted are slow', 'searchsorted 149 ms for 4M queries (sort: 8 ms)', 'Channel-to-spatial upsampling: 32 s per decode at 4M voxels', 'Parent/child indices from a 1-D nonzero; dense two-level voxel tables instead of binary search'],
-  ['Python scalars are compiled into programs', 'Each distinct offset or index constant is a new XLA program', 'Cold decoder 188 s for one new asset', 'Offsets and kernel indices passed as device tensors: cold decoder 65 s'],
+  ['Every new shape (and likely every distinct scalar constant) is a new XLA program', 'Final code, empty compile cache: shape decoder for one new asset (15M voxels) 508 s cold vs 18.6 s warm', 'Data-dependent subset sizes and per-offset scalar constants multiplied the number of programs per level', 'Static-shape table build, offsets and kernel indices as device tensors, one batched lookup per table'],
   ['Async failures do not raise', 'An HBM allocation failure poisons outputs; synchronize still succeeds', 'A run reported 233 s with a silently broken texture decode', 'Every run reads its outputs back to host and validates them'],
   ['32 GB HBM per chip', 'Flow weights ~13 GB + 16M-voxel decode with fp32 LayerNorm', 'OOM at the largest assets', 'Flow models and DINOv3 move to host around decoding (timed, ~9.5 s per asset)'],
   ['aten::unique_dim missing in TorchTPU 0.2.0', 'NotImplementedError', 'Cascade stage failed', 'Row-unique via 1-D unique on linearized keys'],
@@ -415,7 +415,7 @@ table('tbl-why', ['behaviour', 'measured', 'effect before fix', 'what the port d
 
 // ---------- journey
 table('tbl-journey', ['version', 'warm time (s)', 'change'], [
-  ['first working port', '2,457', 'faithful eager port: searchsorted neighbor maps, repeat_interleave upsampling, 1M-row chunks'],
+  ['first working port', '2,457', 'faithful eager port: searchsorted neighbor maps, repeat_interleave upsampling, 1M-row chunks (measured before output checks existed)'],
   ['dense voxel tables', '(invalid)', 'channel-to-spatial and lookups rewritten; this run hit a silent HBM failure, which led to the output checks'],
   ['halo brick tables + offload', '260', 'run-free neighbor lookups, missing neighbors point at their own row, timed host offload'],
   ['unchunked, vectorized', fmt(P.tpu_port.per_image[5]?.warm, 0), 'no row chunking, one scatter and one batched lookup per table, device-tensor offsets'],
@@ -437,7 +437,7 @@ table('tbl-journey', ['version', 'warm time (s)', 'change'], [
     'TorchTPU 0.2.0 eager mode only. torch.compile with bucketed static shapes could remove most of the first-seen cost and fuse the flow transformers; it was not attempted.',
     'The A100 original uses hand-written CUDA/Triton kernels (FlexGEMM, flash-attn) for sparse convolution and attention. The TPU port uses gather-matmul convolution with no custom Pallas kernels; a Pallas sparse convolution is the obvious next step for the decoders.',
     'TPU timings use the default fp32 matmul precision (one bf16 pass). "highest" brings DINOv3 and the decoders to A100-port accuracy for a few percent of warm time (see parity).',
-    'The tuned TPU column reuses the compile cache of the main TPU run, so only its warm times are reported; its offload rule (only for assets with at least 15k high-resolution tokens) was set from the observed memory peaks.',
+    'The tuned TPU column reuses the compile cache of the main TPU run, so only its warm times are reported. Its two changes split cleanly: exact query padding saves 1–2 s per asset on mid-size assets and 8–10 s on the two largest; skipping the offload below 15k high-resolution tokens (set from observed memory peaks, all under 31.2 GB) saves 9–10 s on the three small assets.',
     'Free-running outputs differ slightly between platforms (thresholded decisions such as occupancy), so per-image workloads differ by up to ~10%. The scaling charts and teacher-forced parity control for this.',
     'Cost per asset uses on-demand list prices and excludes host time outside the timed stages (model loading, ~1.5–2.5 minutes per process).',
     'TPU v7 (Ironwood, 192 GB HBM per chip) is supported by TorchTPU but the project had no TPU7x quota; it would remove the offload but not the compile or gather costs.',

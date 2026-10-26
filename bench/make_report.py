@@ -81,7 +81,7 @@ def main():
         data['precision_cost'] = {'highest': per_image(hp)}
     data['warmup'] = {
         'a100_upstream': load('a100_v1/upstream/warmup.json'),
-        'a100_port': load('a100_v1/port/warmup.json'),
+        'a100_port': load('a100_v1/port_final/warmup.json'),
         'tpu_port': load('tpu_v1/warmup.json'),
     }
     data['meta'] = {
