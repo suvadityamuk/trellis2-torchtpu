@@ -240,7 +240,7 @@ def instrument(pipe, timer: StageTimer):
     return pipe
 
 
-def enable_decode_offload(pipe, timer: 'StageTimer'):
+def enable_decode_offload(pipe, timer: 'StageTimer', min_tokens: int = 0):
     """
     Fit the 1024^3 decode in 32 GB HBM (TPU v6e) the way upstream's low_vram mode does: move the
     flow models and the image encoder to host before decoding and back afterwards. Both transfers
@@ -252,6 +252,9 @@ def enable_decode_offload(pipe, timer: 'StageTimer'):
 
     @functools.wraps(orig)
     def decode_latent(*args, **kwargs):
+        # optional policy: small assets fit next to the flow models, skip the round trip
+        if min_tokens and timer.meta.get('shape_flow_hr_tokens', 0) < min_tokens:
+            return orig(*args, **kwargs)
         with timer.span('offload'):
             for k in names:
                 pipe.models[k].to('cpu')

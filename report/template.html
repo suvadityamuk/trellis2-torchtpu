@@ -1,0 +1,445 @@
+<title>TRELLIS.2 on TPU v6e</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one 72rem reading column; verdict + key figures up top, then evidence sections in the
+   order a reviewer checks them (speed -> where time goes -> cold start -> correctness -> why). */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --fg: #12161c; --muted: #5a6371; --faint: #8a93a1;
+  --rule: #dde1e7; --grid: #e9ecf0; --accent: #12795f; --warn: #a15c00; --bad: #b42318; --good: #12795f;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --code-bg: #eef1f4;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c22; --fg: #e7eaef; --muted: #a3acb9; --faint: #7c8594;
+    --rule: #2b313a; --grid: #232830; --accent: #3cc4a0; --warn: #e0a24a; --bad: #f07067; --good: #3cc4a0;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --code-bg: #1e232a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111418; --surface: #181c22; --fg: #e7eaef; --muted: #a3acb9; --faint: #7c8594;
+  --rule: #2b313a; --grid: #232830; --accent: #3cc4a0; --warn: #e0a24a; --bad: #f07067; --good: #3cc4a0;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --code-bg: #1e232a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--f-body); }
+.wrap { max-width: 72rem; margin: 0 auto; padding-inline: 20px; padding-block: 40px 80px; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.005em; }
+h1 { font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.05; }
+h2 { font-size: 1.6rem; line-height: 1.2; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 0.78rem/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.12rem; color: var(--fg); max-width: 64ch; }
+.muted { color: var(--muted); }
+.mono, code, td.num, .tile .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+section { display: grid; gap: 18px; }
+section > header { display: grid; gap: 8px; }
+header.top { display: grid; gap: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.tile { background: var(--surface); padding: 18px 18px 16px; display: grid; gap: 6px; align-content: start; }
+.tile .k { font-size: 0.82rem; color: var(--muted); }
+.tile .v { font-size: 1.9rem; font-weight: 500; line-height: 1.1; }
+.tile .s { font-size: 0.82rem; color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.chart { width: 100%; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 560px; }
+.chart text { fill: var(--muted); font: 11px var(--f-mono); }
+.chart .lbl { fill: var(--fg); }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--rule); stroke-width: 1; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--fg); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font: 12px/1.45 var(--f-mono); box-shadow: 0 6px 24px rgba(0,0,0,0.12); z-index: 10; max-width: 280px; }
+details { border-top: 1px solid var(--rule); padding-top: 10px; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.86rem; }
+summary:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.tbl { width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.03em; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 18px; }
+.two > * { min-width: 0; }
+.chip { display: inline-block; font: 500 0.72rem/1 var(--f-mono); padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip.ok { color: var(--good); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+ol.steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 10px; max-width: 70ch; }
+ul.plain { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; max-width: 70ch; }
+pre { background: var(--code-bg); padding: 14px; border-radius: 8px; overflow-x: auto; font: 12.5px/1.55 var(--f-mono); margin: 0; }
+.note { border-left: 3px solid var(--warn); padding: 4px 0 4px 12px; color: var(--fg); max-width: 70ch; }
+footer { color: var(--faint); font-size: 0.8rem; }
+@media (prefers-reduced-motion: no-preference) { .bar { transition: opacity 120ms; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Benchmark report · microsoft/TRELLIS.2-4B · 1024³ cascade</div>
+    <h1>TRELLIS.2 on TPU v6e</h1>
+    <p class="lede" id="verdict"></p>
+    <div class="tiles" id="tiles"></div>
+  </header>
+
+  <section id="speed">
+    <header>
+      <div class="eyebrow">Warm latency</div>
+      <h2>Per-asset time, same input repeated</h2>
+      <p class="muted">Sum of all PyTorch stages, median of the repeat runs. Images are sorted by how many sparse tokens the high-resolution stage produced, which drives cost on every platform. Free-running outputs differ slightly per platform, so token counts are per platform.</p>
+    </header>
+    <div class="panel">
+      <div class="legend" id="leg-speed"></div>
+      <div class="chart" id="chart-speed"></div>
+      <details><summary>Table view</summary><div class="tbl" id="tbl-speed"></div></details>
+    </div>
+  </section>
+
+  <section id="stages">
+    <header>
+      <div class="eyebrow">Where the time goes</div>
+      <h2>Mean warm time per stage</h2>
+      <p class="muted">The flow transformers are close to parity. The sparse VAE decoders and the host offload that 32 GB of HBM forces make up most of the TPU gap.</p>
+    </header>
+    <div class="panel">
+      <div class="legend" id="leg-stages"></div>
+      <div class="chart" id="chart-stages"></div>
+      <details><summary>Table view</summary><div class="tbl" id="tbl-stages"></div></details>
+    </div>
+  </section>
+
+  <section id="scaling">
+    <header>
+      <div class="eyebrow">Scaling with workload</div>
+      <h2>Time against problem size</h2>
+      <p class="muted">Left: the two high-resolution flow stages against their token count. Right: the two sparse decoders against output voxels. Each dot is one image; this removes the effect of platforms producing slightly different geometry.</p>
+    </header>
+    <div class="two">
+      <div class="panel"><h3>Flows · shape (1024) + texture</h3><div class="legend" id="leg-sc1"></div><div class="chart" id="chart-sc1"></div></div>
+      <div class="panel"><h3>Decoders · shape + texture</h3><div class="legend" id="leg-sc2"></div><div class="chart" id="chart-sc2"></div></div>
+    </div>
+  </section>
+
+  <section id="cold">
+    <header>
+      <div class="eyebrow">First-seen latency</div>
+      <h2>A new asset is a cold start on TPU</h2>
+      <p class="muted">Every image produces new sparse shapes. The A100 baseline pays Triton autotuning in FlexGEMM for new shapes; the TPU port pays XLA compilation for every new shape of every op. Log scale.</p>
+    </header>
+    <div class="panel">
+      <div class="legend" id="leg-cold"></div>
+      <div class="chart" id="chart-cold"></div>
+      <details><summary>Table view</summary><div class="tbl" id="tbl-cold"></div></details>
+    </div>
+    <p class="note">With this eager port, the first-seen figure is the realistic per-asset latency for serving new inputs on TPU. The persistent compile cache only helps when shapes repeat, which happens for repeated inputs, not for new assets.</p>
+  </section>
+
+  <section id="parity">
+    <header>
+      <div class="eyebrow">Correctness</div>
+      <h2>Teacher-forced parity against the original</h2>
+      <p class="muted">Each stage of the port receives the original pipeline's exact inputs (recorded on the A100 for 8 images) and its output is compared with the original's. The noise floor is the same port on the same GPU with only the attention kernel swapped: classifier-free guidance (strength 7.5) amplifies bf16 rounding over 12 steps, so the shape flows have a large floor even between two correct implementations.</p>
+    </header>
+    <div class="panel">
+      <div class="tbl" id="tbl-parity"></div>
+      <p class="muted" id="parity-notes"></p>
+    </div>
+  </section>
+
+  <section id="why">
+    <header>
+      <div class="eyebrow">Porting notes</div>
+      <h2>TPU behaviours that shaped the port</h2>
+      <p class="muted">Measured on the v6e with TorchTPU 0.2.0 in eager mode. Each one cost a factor of 2 to 1000 in some stage until the code was rewritten around it. All rewrites are exact and covered by tests against the original formulations.</p>
+    </header>
+    <div class="panel"><div class="tbl" id="tbl-why"></div></div>
+  </section>
+
+  <section id="journey">
+    <header>
+      <div class="eyebrow">Optimization history</div>
+      <h2>Largest asset, warm, TPU</h2>
+      <p class="muted">Image 5 (47.7k tokens, 16.3M output voxels), end-to-end warm time as the port evolved.</p>
+    </header>
+    <div class="panel"><div class="tbl" id="tbl-journey"></div></div>
+  </section>
+
+  <section id="setup">
+    <header>
+      <div class="eyebrow">Method</div>
+      <h2>Setup and protocol</h2>
+    </header>
+    <div class="two">
+      <div class="panel"><h3>Platforms</h3><div class="tbl" id="tbl-setup"></div></div>
+      <div class="panel">
+        <h3>Protocol</h3>
+        <ul class="plain">
+          <li>8 example images from the upstream repo (RGBA, so background removal is skipped on both sides), seed 0, default sampler settings, <code>1024_cascade</code>.</li>
+          <li>All models resident (<code>low_vram=False</code>). Stage times are device-synchronized spans around the same pipeline methods on every platform.</li>
+          <li>Run 0 of each image is first-seen; later runs repeat the same input. A separate warmup image runs first.</li>
+          <li>The comparable total covers every stage that is PyTorch on all platforms. CuMesh hole filling (CUDA-only, not PyTorch, about 0.05 s) and GLB export are excluded everywhere.</li>
+          <li>On TPU, flow models move to host memory around decoding and back (upstream's own <code>low_vram</code> strategy). Both transfers are timed and included.</li>
+          <li>Every TPU run reads its mesh and texture outputs back to host and checks them: a failed TPU execution only poisons its outputs and does not raise.</li>
+          <li>Cost uses on-demand list prices: HF Jobs a100-large $2.50/h, Cloud TPU v6e $2.70/chip-h (us-east5).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <header><div class="eyebrow">Read with care</div><h2>Limits of this comparison</h2></header>
+    <ul class="plain" id="limits-list"></ul>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const P = DATA.platforms;
+const ORDER = ['a100_upstream', 'a100_port', 'tpu_port', 'tpu_tuned'].filter(k => P[k]);
+const COLOR = { a100_upstream: 'var(--s1)', a100_port: 'var(--s2)', tpu_port: 'var(--s3)', tpu_tuned: 'var(--s4)' };
+const fmt = (x, d = 1) => x == null ? '–' : Number(x).toFixed(d);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const tip = document.getElementById('tip');
+function hover(node, html) {
+  node.addEventListener('mousemove', ev => { tip.innerHTML = html; tip.hidden = false; const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; });
+  node.addEventListener('mouseleave', () => { tip.hidden = true; });
+}
+function legend(id, keys = ORDER) {
+  document.getElementById(id).innerHTML = keys.map(k => `<span><i style="background:${COLOR[k]}"></i>${P[k].label}</span>`).join('');
+}
+function table(id, head, rows, numCols = []) {
+  const th = head.map((h, i) => `<th class="${numCols.includes(i) ? 'num' : ''}">${h}</th>`).join('');
+  const tr = rows.map(r => '<tr>' + r.map((c, i) => `<td class="${numCols.includes(i) ? 'num' : ''}">${c}</td>`).join('') + '</tr>').join('');
+  document.getElementById(id).innerHTML = `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+}
+const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; };
+
+// ---------- verdict + tiles
+(function () {
+  const b = P.a100_upstream, t = P.tpu_port;
+  const slower = 1 / t.speed_vs_baseline;
+  document.getElementById('verdict').textContent =
+    `The full TRELLIS.2 image-to-3D pipeline runs on a single TPU v6e chip through TorchTPU, with every PyTorch stage of the original on the TPU. ` +
+    `Repeating an input, it is ${fmt(slower, 1)}× slower than the original CUDA implementation on an A100 80GB and costs ${fmt(t.cost_per_asset / b.cost_per_asset, 1)}× as much per asset. ` +
+    `The flow transformers are within about 20% of the A100; the gap comes from the sparse 3D decoders and from host offloading that 32 GB of HBM requires. ` +
+    `A never-seen input takes ${fmt(t.first_mean / 60, 0)} minutes on average, almost all of it XLA compilation.`;
+  const tiles = [
+    ['Warm speed vs A100 original', fmt(t.speed_vs_baseline, 2) + '×', `geomean over 8 images · median ${fmt(t.warm_median, 0)} s vs ${fmt(b.warm_median, 0)} s`],
+    ['First-seen latency (mean)', fmt(t.first_mean, 0) + ' s', `A100 original ${fmt(b.first_mean, 0)} s · A100 port ${fmt(P.a100_port.first_mean, 0)} s`],
+    ['Cost per asset, warm', '$' + fmt(t.cost_per_asset, 3), `A100 original $${fmt(b.cost_per_asset, 3)} at list prices`],
+    ['Port on A100 vs original', fmt(P.a100_port.speed_vs_baseline, 2) + '×', 'same pure-PyTorch code that runs on the TPU'],
+  ];
+  if (P.tpu_tuned) tiles.splice(1, 0, ['Tuned TPU, warm', fmt(P.tpu_tuned.speed_vs_baseline, 2) + '×', `exact query padding + offload only when needed · median ${fmt(P.tpu_tuned.warm_median, 0)} s`]);
+  document.getElementById('tiles').innerHTML = tiles.map(([k, v, s]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+})();
+
+// ---------- grouped bars: warm per image
+function groupedBars(id, cats, series, opts = {}) {
+  const W = 920, H = opts.h || 330, L = 54, R = 12, T = 14, B = 52;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': opts.aria || '' });
+  const max = niceMax(Math.max(...series.flatMap(s => s.values.filter(v => v != null))));
+  const y = v => T + (H - T - B) * (1 - v / max);
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4; el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: i ? 'gridline' : 'axis' }, svg); el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = fmt(v, 0); }
+  el('text', { x: 12, y: T + 4, 'text-anchor': 'start' }, svg).textContent = opts.unit || 's';
+  const gw = (W - L - R) / cats.length, bw = Math.min(22, (gw - 18) / series.length - 2);
+  cats.forEach((c, ci) => {
+    const x0 = L + ci * gw + (gw - series.length * (bw + 2)) / 2;
+    series.forEach((s, si) => {
+      const v = s.values[ci]; if (v == null) return;
+      const x = x0 + si * (bw + 2), h = y(0) - y(v);
+      const r = Math.min(4, bw / 2, h);
+      const path = `M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + bw - r} Q${x + bw},${y(v)} ${x + bw},${y(v) + r} V${y(0)} Z`;
+      const bar = el('path', { d: path, fill: s.color, class: 'bar' }, svg);
+      const hit = el('rect', { x: x - 1, y: T, width: bw + 2, height: y(0) - T, fill: 'transparent' }, svg);
+      hover(hit, `<b>${c.label}</b><br>${s.name}: ${fmt(v, 1)} s` + (c.tip ? '<br>' + c.tip(si) : ''));
+    });
+    el('text', { x: L + ci * gw + gw / 2, y: H - B + 18, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = c.label;
+    if (c.sub) el('text', { x: L + ci * gw + gw / 2, y: H - B + 33, 'text-anchor': 'middle' }, svg).textContent = c.sub;
+  });
+  document.getElementById(id).appendChild(svg);
+}
+(function () {
+  const base = P.a100_upstream.per_image;
+  const idx = Object.keys(base).sort((a, b) => base[a].tokens - base[b].tokens);
+  const cats = idx.map(i => ({ label: 'img ' + i, sub: (base[i].tokens / 1000).toFixed(1) + 'k tok',
+    tip: si => { const k = ORDER[si]; const r = P[k].per_image[i]; return `${(r.tokens || 0).toLocaleString()} tokens · ${(r.vertices / 1e6).toFixed(1)}M voxels`; } }));
+  groupedBars('chart-speed', cats, ORDER.map(k => ({ name: P[k].label, color: COLOR[k], values: idx.map(i => P[k].per_image[i]?.warm) })), { aria: 'Warm per-asset time by image and platform' });
+  legend('leg-speed');
+  table('tbl-speed', ['image', 'tokens (A100)', ...ORDER.map(k => P[k].label + ' (s)'), 'TPU ÷ A100 original'],
+    idx.map(i => [i + ' · ' + base[i].image, base[i].tokens.toLocaleString(), ...ORDER.map(k => fmt(P[k].per_image[i]?.warm)), fmt(P.tpu_port.per_image[i].warm / base[i].warm, 2) + '×']), [1, 2, 3, 4, 5, 6]);
+})();
+
+// ---------- stage breakdown: grouped horizontal bars per stage
+(function () {
+  const groups = [
+    ['DINOv3 conditioning', ['cond_512', 'cond_1024']],
+    ['Sparse-structure flow + decoder', ['ss_flow', 'ss_decode']],
+    ['Shape flow 512 (low-res)', ['shape_flow_lr']],
+    ['Cascade upsample (decoder)', ['shape_upsample']],
+    ['Shape flow 1024', ['shape_flow_hr']],
+    ['Texture flow 1024', ['tex_flow']],
+    ['Shape decoder + mesh extraction', ['shape_decode']],
+    ['Texture decoder', ['tex_decode']],
+    ['Host offload + reload (TPU)', ['offload', 'reload']],
+  ];
+  const mean = (k, keys) => { const pi = Object.values(P[k].per_image); return pi.reduce((a, r) => a + keys.reduce((b, s) => b + (r.stages_warm[s] || 0), 0), 0) / pi.length; };
+  const W = 920, row = 14 + ORDER.length * 13, L = 236, R = 70, T = 8;
+  const H = T + groups.length * row + 22;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Mean warm time per stage' });
+  const max = niceMax(Math.max(...groups.flatMap(([, ks]) => ORDER.map(k => mean(k, ks)))));
+  const x = v => L + (W - L - R) * v / max;
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4; el('line', { x1: x(v), x2: x(v), y1: T, y2: H - 22, class: i ? 'gridline' : 'axis' }, svg); el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = fmt(v, 0) + ' s'; }
+  groups.forEach(([name, ks], gi) => {
+    const y0 = T + gi * row + 4;
+    el('text', { x: L - 10, y: y0 + (ORDER.length * 13) / 2 + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = name;
+    ORDER.forEach((k, si) => {
+      const v = mean(k, ks), y = y0 + si * 13, w = Math.max(0, x(v) - L);
+      const r = Math.min(4, w / 2);
+      el('path', { d: `M${L},${y} H${L + w - r} Q${L + w},${y} ${L + w},${y + r} V${y + 11 - r} Q${L + w},${y + 11} ${L + w - r},${y + 11} H${L} Z`, fill: COLOR[k] }, svg);
+      el('text', { x: L + w + 6, y: y + 9.5 }, svg).textContent = fmt(v, v < 10 ? 2 : 1);
+      const hit = el('rect', { x: L, y, width: W - L - R, height: 12, fill: 'transparent' }, svg);
+      hover(hit, `<b>${name}</b><br>${P[k].label}: ${fmt(v, 2)} s`);
+    });
+  });
+  document.getElementById('chart-stages').appendChild(svg);
+  legend('leg-stages');
+  table('tbl-stages', ['stage', ...ORDER.map(k => P[k].label + ' (s)')], groups.map(([n, ks]) => [n, ...ORDER.map(k => fmt(mean(k, ks), 2))]), ORDER.map((_, i) => i + 1));
+})();
+
+// ---------- scatter: time vs size
+function scatter(id, legId, keys, xf, yf, xlab) {
+  const W = 460, H = 300, L = 50, R = 14, T = 12, B = 40;
+  const pts = keys.flatMap(k => Object.values(P[k].per_image).map(r => ({ k, x: xf(r), y: yf(r), r })));
+  const xm = niceMax(Math.max(...pts.map(p => p.x))), ym = niceMax(Math.max(...pts.map(p => p.y)));
+  const X = v => L + (W - L - R) * v / xm, Y = v => T + (H - T - B) * (1 - v / ym);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  svg.style.minWidth = '320px';
+  for (let i = 0; i <= 4; i++) {
+    el('line', { x1: L, x2: W - R, y1: Y(ym * i / 4), y2: Y(ym * i / 4), class: i ? 'gridline' : 'axis' }, svg);
+    el('text', { x: L - 6, y: Y(ym * i / 4) + 4, 'text-anchor': 'end' }, svg).textContent = fmt(ym * i / 4, 0);
+    el('text', { x: X(xm * i / 4), y: H - B + 16, 'text-anchor': 'middle' }, svg).textContent = xm * i / 4 >= 1e6 ? fmt(xm * i / 4 / 1e6, 0) + 'M' : fmt(xm * i / 4 / 1e3, 0) + 'k';
+  }
+  el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = xlab;
+  el('text', { x: 8, y: T + 4 }, svg).textContent = 's';
+  for (const p of pts) {
+    const c = el('circle', { cx: X(p.x), cy: Y(p.y), r: 5, fill: COLOR[p.k], stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+    const hit = el('circle', { cx: X(p.x), cy: Y(p.y), r: 11, fill: 'transparent' }, svg);
+    hover(hit, `<b>${P[p.k].label}</b><br>${p.r.image}<br>${p.x.toLocaleString()} → ${fmt(p.y, 1)} s`);
+  }
+  document.getElementById(id).appendChild(svg);
+  legend(legId, keys);
+}
+const SC = ['a100_upstream', 'a100_port', 'tpu_port'];
+scatter('chart-sc1', 'leg-sc1', SC, r => r.tokens, r => r.stages_warm.shape_flow_hr + r.stages_warm.tex_flow, 'high-res tokens');
+scatter('chart-sc2', 'leg-sc2', SC, r => r.vertices, r => r.stages_warm.shape_decode + r.stages_warm.tex_decode, 'output voxels');
+
+// ---------- cold vs warm: dumbbell on log scale per platform
+(function () {
+  const keys = ['a100_upstream', 'a100_port', 'tpu_port'];
+  const W = 920, row = 46, L = 170, R = 40, T = 10, H = T + keys.length * row + 30;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const lo = 5, hi = 2000, X = v => L + (W - L - R) * (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
+  for (const v of [5, 10, 30, 100, 300, 1000, 2000]) { el('line', { x1: X(v), x2: X(v), y1: T, y2: H - 30, class: 'gridline' }, svg); el('text', { x: X(v), y: H - 12, 'text-anchor': 'middle' }, svg).textContent = v + ' s'; }
+  keys.forEach((k, i) => {
+    const y = T + i * row + row / 2, p = P[k];
+    el('text', { x: L - 12, y: y + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = p.label;
+    for (const r of Object.values(p.per_image)) {
+      el('line', { x1: X(r.warm), x2: X(r.first), y1: y, y2: y, stroke: COLOR[k], 'stroke-width': 2, 'stroke-opacity': 0.25 }, svg);
+      el('circle', { cx: X(r.warm), cy: y, r: 4, fill: 'var(--surface)', stroke: COLOR[k], 'stroke-width': 2 }, svg);
+      el('circle', { cx: X(r.first), cy: y, r: 4.5, fill: COLOR[k], stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+      const hit = el('rect', { x: X(r.warm) - 6, y: y - 10, width: X(r.first) - X(r.warm) + 12, height: 20, fill: 'transparent' }, svg);
+      hover(hit, `<b>${p.label}</b> · ${r.image}<br>warm ${fmt(r.warm, 1)} s<br>first-seen ${fmt(r.first, 1)} s`);
+    }
+  });
+  document.getElementById('chart-cold').appendChild(svg);
+  document.getElementById('leg-cold').innerHTML = keys.map(k => `<span><i style="background:${COLOR[k]}"></i>${P[k].label}</span>`).join('') + '<span class="muted">hollow = warm · filled = first-seen</span>';
+  table('tbl-cold', ['platform', 'warm mean (s)', 'first-seen mean (s)', 'first-seen ÷ warm', 'first ever run, warmup image (s)'],
+    keys.map(k => [P[k].label, fmt(P[k].warm_mean), fmt(P[k].first_mean), fmt(P[k].first_mean / P[k].warm_mean, 1) + '×', fmt(DATA.warmup[k]?.stages?.total)]), [1, 2, 3, 4]);
+})();
+
+// ---------- parity
+(function () {
+  const gp = DATA.parity.a100_port || {}, tp = DATA.parity.tpu_port || {}, th = DATA.parity.tpu_highest || {};
+  const names = Object.keys(gp);
+  const med = (obj, f) => { const v = Object.values(obj).map(f).filter(x => x != null && !isNaN(x)); v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const stages = [
+    ['DINOv3 features (512 / 1024)', 'rel. L2', r => (r.cond_512.rel_l2 + r.cond_1024.rel_l2) / 2, null],
+    ['Sparse-structure flow, 12 steps', 'rel. L2', r => r.ss_flow.rel_l2, r => r.ss_flow.self_noise?.rel_l2],
+    ['Shape flow 512, 12 steps', 'rel. L2', r => r.shape_flow_lr.rel_l2, r => r.shape_flow_lr.self_noise?.rel_l2],
+    ['Shape flow 1024, 12 steps', 'rel. L2', r => r.shape_flow_hr.rel_l2, r => r.shape_flow_hr.self_noise?.rel_l2],
+    ['Texture flow 1024, 12 steps (CFG 1.0)', 'rel. L2', r => r.tex_flow.rel_l2, r => r.tex_flow.self_noise?.rel_l2],
+    ['Sparse-structure occupancy', 'IoU', r => r.ss_decode.occupancy_iou, null],
+    ['Cascade upsample coordinates', 'IoU', r => r.shape_upsample.iou, null],
+    ['Shape decoder subdivisions (finest level)', 'IoU', r => r.shape_decode.subs_iou.at(-1), null],
+    ['Shape decoder mesh vertices', 'mean shift (voxels)', r => r.shape_decode.vertex_nn_mean_vox, null],
+    ['Shape decoder surface', 'Chamfer ÷ sampling floor', r => r.shape_decode.chamfer_l1 / r.shape_decode.self_chamfer_l1, null],
+    ['Texture decoder attributes', 'rel. L2', r => r.tex_decode.rel_l2, null],
+  ];
+  const f = (v, metric) => v == null ? '–' : metric.includes('IoU') ? v.toFixed(4) : metric.includes('voxels') ? v.toFixed(4) : metric.includes('÷') ? v.toFixed(3) + '×' : (100 * v).toFixed(2) + '%';
+  const head = ['stage', 'metric', 'A100 port vs original', 'noise floor (A100)', 'TPU port vs original'];
+  if (Object.keys(th).length) head.push('TPU, fp32 matmul "highest"');
+  table('tbl-parity', head, stages.map(([n, m, g, noise]) => {
+    const row = [n, m, f(med(gp, g), m), noise ? f(med(gp, noise), m) : '–', f(med(tp, g), m)];
+    if (Object.keys(th).length) row.push(f(med(th, g), m));
+    return row;
+  }), [2, 3, 4, 5]);
+  document.getElementById('parity-notes').textContent =
+    `Medians over ${names.length} images (TPU: ${Object.keys(tp).length}). On the A100 the port is indistinguishable from the original: every flow difference sits at the attention-kernel noise floor and decoded vertices move by hundredths of a voxel. ` +
+    `On TPU, the guided flows land at 1.3–1.4× that floor, the unguided texture flow at about 4×, and DINOv3 features differ by about 0.3%. TorchTPU runs fp32 matmuls as a single bf16 pass by default, while the A100 runs them in true fp32. ` +
+    `The decoded geometry still agrees closely: vertices move by about a hundredth of a voxel and the surface distance stays at the sampling floor.`;
+})();
+
+// ---------- why table
+table('tbl-why', ['behaviour', 'measured', 'effect before fix', 'what the port does'], [
+  ['Gather indices that come in runs of equal values are slow', '4M-index gather from a 1.8M table: 188 ms with runs, 52 ms random, 13 ms sorted-unique', 'Brick-slot lookups for neighbor maps were 165 ms each', 'Halo brick table: every neighbor resolves in the voxel\'s own brick; per-voxel brick slots come from sort + cumsum, never a gather'],
+  ['Gather / scatter cost grows with the source table, not the rows gathered', '1M-row gather: 1.9 ms from a 2M-row table, 6.5 ms from 16M', 'One conv at 14.8M voxels: 25.6 s in 1M-row chunks, 0.9 s unchunked', 'Unchunked gathers; one batched lookup for all 27 kernel offsets'],
+  ['Multi-dimensional boolean-mask indexing lowers badly', '(N,3,4,3)[(N,3) mask] at 4M voxels: 49 s, ~21 GB', 'Mesh extraction ran out of HBM', '1-D nonzero on the flattened mask + row gathers, same order'],
+  ['repeat_interleave, 2-D nonzero, searchsorted are slow', 'searchsorted 149 ms for 4M queries (sort: 8 ms)', 'Channel-to-spatial upsampling: 32 s per decode at 4M voxels', 'Parent/child indices from a 1-D nonzero; dense two-level voxel tables instead of binary search'],
+  ['Python scalars are compiled into programs', 'Each distinct offset or index constant is a new XLA program', 'Cold decoder 188 s for one new asset', 'Offsets and kernel indices passed as device tensors: cold decoder 65 s'],
+  ['Async failures do not raise', 'An HBM allocation failure poisons outputs; synchronize still succeeds', 'A run reported 233 s with a silently broken texture decode', 'Every run reads its outputs back to host and validates them'],
+  ['32 GB HBM per chip', 'Flow weights ~13 GB + 16M-voxel decode with fp32 LayerNorm', 'OOM at the largest assets', 'Flow models and DINOv3 move to host around decoding (timed, ~9.5 s per asset)'],
+  ['aten::unique_dim missing in TorchTPU 0.2.0', 'NotImplementedError', 'Cascade stage failed', 'Row-unique via 1-D unique on linearized keys'],
+  ['Flash attention prefers aligned query lengths', 'Self-attention, T = 47,692: 215 TFLOP/s; T = 49,152: 295 TFLOP/s', 'Unaligned lengths lose ~25%; cross-attention ~45%', 'Optional exact query padding (keys untouched); key masking removed the gain and produced NaNs'],
+  ['fp32 matmuls default to one bf16 pass', 'set_float32_matmul_precision is "medium" by default on TPU', 'Small numeric drift vs the A100 (see parity)', 'Reported; "highest" measured separately'],
+]);
+
+// ---------- journey
+table('tbl-journey', ['version', 'warm time (s)', 'change'], [
+  ['first working port', '2,457', 'faithful eager port: searchsorted neighbor maps, repeat_interleave upsampling, 1M-row chunks'],
+  ['dense voxel tables', '(invalid)', 'channel-to-spatial and lookups rewritten; this run hit a silent HBM failure, which led to the output checks'],
+  ['halo brick tables + offload', '260', 'run-free neighbor lookups, missing neighbors point at their own row, timed host offload'],
+  ['unchunked, vectorized', fmt(P.tpu_port.per_image[5]?.warm, 0), 'no row chunking, one scatter and one batched lookup per table, device-tensor offsets'],
+].concat(P.tpu_tuned ? [['tuned (this report)', fmt(P.tpu_tuned.per_image[5]?.warm, 0), 'exact query padding for attention; offload only when the asset needs it']] : []), [1]);
+
+// ---------- setup + limits + footer
+(function () {
+  const g = DATA.meta.gpu_env || {}, t = DATA.meta.tpu_env || {};
+  table('tbl-setup', ['', 'A100 (HF Jobs a100-large)', 'TPU v6e-1 (us-east5-b)'], [
+    ['accelerator', g.gpu || 'A100-SXM4-80GB', 'TPU v6e, 32 GB HBM'],
+    ['PyTorch', g.torch, t.torch],
+    ['backend', 'CUDA ' + (g.cuda || '12.4') + ' · flash-attn 2.7.3 · FlexGEMM · o-voxel · CuMesh', 'TorchTPU 0.2.0 · libtpu 0.0.51 · eager mode'],
+    ['code', 'microsoft/TRELLIS.2 @ 75fbf01, unmodified (original) or port', 'port (pure PyTorch backends)'],
+    ['transformers', '4.57.1', '4.57.1'],
+    ['price used', '$2.50 / h', '$2.70 / chip-h on-demand ($1.89 1-yr, $1.22 3-yr)'],
+  ]);
+  const lim = [
+    'One accelerator each, batch size 1, one seed. The A100 is not the hardware the upstream README quotes (H100); HF Jobs offers no H100.',
+    'TorchTPU 0.2.0 eager mode only. torch.compile with bucketed static shapes could remove most of the first-seen cost and fuse the flow transformers; it was not attempted.',
+    'The A100 original uses hand-written CUDA/Triton kernels (FlexGEMM, flash-attn) for sparse convolution and attention. The TPU port uses gather-matmul convolution with no custom Pallas kernels; a Pallas sparse convolution is the obvious next step for the decoders.',
+    'TPU numbers use the default fp32 matmul precision (one bf16 pass). The parity table shows its effect on accuracy' + (DATA.precision_cost ? '; the precision-cost run measures its speed effect.' : '.'),
+    'Free-running outputs differ slightly between platforms (thresholded decisions such as occupancy), so per-image workloads differ by up to ~10%. The scaling charts and teacher-forced parity control for this.',
+    'Cost per asset uses on-demand list prices and excludes host time outside the timed stages (model loading, ~1.5–2.5 minutes per process).',
+    'TPU v7 (Ironwood, 192 GB HBM per chip) is supported by TorchTPU but the project had no TPU7x quota; it would remove the offload but not the compile or gather costs.',
+  ];
+  document.getElementById('limits-list').innerHTML = lim.map(x => `<li>${x}</li>`).join('');
+  document.getElementById('foot').innerHTML = 'Generated by <code>bench/make_report.py</code> from <code>results/</code>. Images: TRELLIS.2 example assets. All times in seconds.';
+})();
+</script>

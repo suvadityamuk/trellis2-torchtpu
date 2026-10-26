@@ -32,10 +32,14 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--sensitivity', action='store_true', help='also measure flow noise floor (CUDA: flash vs math SDPA)')
     ap.add_argument('--limit', type=int, default=0, help='only the first N records')
+    ap.add_argument('--decode-offload', action='store_true', help='move flow models to host for decoder stages (32 GB HBM)')
+    ap.add_argument('--matmul-precision', default=None, help="torch.set_float32_matmul_precision ('highest'|'high'|'medium')")
     args = ap.parse_args()
 
     import torch
     from PIL import Image
+    if args.matmul_precision:
+        torch.set_float32_matmul_precision(args.matmul_precision)
     pipe = H.load_pipeline('port', args.device)
     from trellis2.modules.sparse import SparseTensor
     dev = torch.device(args.device)
@@ -90,6 +94,14 @@ def main():
                 except Exception as e:
                     r[stage]['self_noise'] = {'error': repr(e)[:200]}
 
+        # Decoders at 1024^3 do not fit next to the flow models in 32 GB HBM (TPU v6e): move flow
+        # models + image encoder to host for the decoder stages (as run_bench --decode-offload does).
+        if args.decode_offload:
+            for k in FLOW_MODELS.values():
+                pipe.models[k[1]].to('cpu')
+            pipe.image_cond_model.to('cpu')
+            torch.accelerator.empty_cache()
+
         # Sparse-structure decoder: logits and resulting occupancy
         s = rec['ss_decode']
         x0 = D(s['args'][0])
@@ -124,6 +136,10 @@ def main():
         out, dt = timed(lambda: pipe.models['tex_slat_decoder'](x0, **kw))
         r['tex_decode'] = {**MX.sparse_feats_on_common(out.coords.cpu(), out.feats.float().cpu(), s['out']['coords'], s['out']['feats'].float()), 'seconds': dt}
 
+        if args.decode_offload:
+            for k in FLOW_MODELS.values():
+                pipe.models[k[1]].to(dev)
+            pipe.image_cond_model.to(dev)
         results[name] = r
         print(json.dumps(r, indent=1, default=float), flush=True)
 

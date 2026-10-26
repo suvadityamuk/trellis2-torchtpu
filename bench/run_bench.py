@@ -34,11 +34,15 @@ def main():
     ap.add_argument('--no-warmup', action='store_true')
     ap.add_argument('--record', type=int, default=0, help='record stage I/O for the first N images (seed 0, run 0)')
     ap.add_argument('--decode-offload', action='store_true', help='move flow models to host during decode (upstream low_vram strategy; needed for 32 GB HBM)')
+    ap.add_argument('--offload-min-tokens', type=int, default=0, help='only offload when the high-res stage has at least this many tokens')
+    ap.add_argument('--matmul-precision', default=None, help="torch.set_float32_matmul_precision ('highest'|'high'|'medium')")
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
 
     import torch
     from PIL import Image
+    if args.matmul_precision:
+        torch.set_float32_matmul_precision(args.matmul_precision)
     os.makedirs(args.out, exist_ok=True)
     seeds = [int(s) for s in args.seeds.split(',')]
     images = sorted(glob.glob(os.path.join(args.image_dir, '*')))
@@ -55,12 +59,18 @@ def main():
     timer = H.StageTimer(args.device)
     H.instrument(pipe, timer)
     if args.decode_offload:
-        H.enable_decode_offload(pipe, timer)
+        H.enable_decode_offload(pipe, timer, args.offload_min_tokens)
 
     info = H.env_info(args.device)
     info.update(vars(args))
     info['load_seconds'] = load_s
     info['tier3_cache'] = os.environ.get('TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT')
+    info['matmul_precision'] = torch.get_float32_matmul_precision()
+    try:
+        import importlib.metadata as md
+        info['torch_tpu'] = md.version('torch_tpu') if args.device.startswith('tpu') else None
+    except Exception:
+        pass
     json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
     print(json.dumps(info, indent=2), flush=True)
 
