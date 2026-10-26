@@ -240,10 +240,48 @@ def instrument(pipe, timer: StageTimer):
     return pipe
 
 
+def enable_decode_offload(pipe, timer: 'StageTimer'):
+    """
+    Fit the 1024^3 decode in 32 GB HBM (TPU v6e) the way upstream's low_vram mode does: move the
+    flow models and the image encoder to host before decoding and back afterwards. Both transfers
+    are timed ('offload' / 'reload') and are part of the run total.
+    """
+    names = [k for k in pipe.models if 'flow' in k and next(pipe.models[k].parameters()).device.type != 'cpu']
+    dev = pipe._device
+    orig = pipe.decode_latent
+
+    @functools.wraps(orig)
+    def decode_latent(*args, **kwargs):
+        with timer.span('offload'):
+            for k in names:
+                pipe.models[k].to('cpu')
+            pipe.image_cond_model.to('cpu')
+            if hasattr(torch, 'accelerator') and torch.accelerator.is_available():
+                torch.accelerator.empty_cache()
+        out = orig(*args, **kwargs)
+        with timer.span('reload'):
+            for k in names:
+                pipe.models[k].to(dev)
+            pipe.image_cond_model.to(dev)
+        return out
+    pipe.decode_latent = decode_latent
+    return pipe
+
+
+def check_outputs(mesh) -> dict:
+    """Force a host read of the outputs: on TPU a failed execution only poisons its outputs."""
+    v = mesh.vertices.float()
+    stats = {'vertex_abs_sum': float(v.abs().sum().item()), 'attr_mean': float(mesh.attrs.float().mean().item()),
+             'faces_max': int(mesh.faces.max().item())}
+    if not (stats['vertex_abs_sum'] == stats['vertex_abs_sum']) or stats['faces_max'] >= mesh.vertices.shape[0]:
+        raise RuntimeError(f'invalid outputs: {stats}')
+    return stats
+
+
 # Top-level (non-nested) stages that are PyTorch on both platforms.
 COMPARABLE_STAGES = [
     'cond_512', 'cond_1024', 'ss_flow', 'ss_decode', 'shape_flow_lr', 'shape_upsample',
-    'shape_flow_hr', 'tex_flow', 'shape_decode', 'tex_decode',
+    'shape_flow_hr', 'tex_flow', 'shape_decode', 'tex_decode', 'offload', 'reload',
 ]
 
 

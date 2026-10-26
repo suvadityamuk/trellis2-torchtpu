@@ -83,10 +83,10 @@ def flexible_dual_grid_to_mesh(
     # gather indices -- the fast case on TPU), then pick the intersected (voxel, axis) pairs with a
     # 1-D nonzero over the flattened [N, 3] mask (same row-major order as upstream).
     sel = intersected_flag.reshape(-1).nonzero()[:, 0]
-    corner_idx = []
-    for j in range(4):
-        per_axis = [table.lookup(*_EDGE_NEIGHBOR_VOXEL_OFFSET[a][j]) for a in range(3)]   # 3 x [N]
-        corner_idx.append(gather(torch.stack(per_axis, dim=1).reshape(-1), sel))           # [M]
+    offs = [tuple(_EDGE_NEIGHBOR_VOXEL_OFFSET[a][j]) for j in range(4) for a in range(3)]
+    looked = table.lookup_many(offs).view(4, 3 * N)                                         # [corner, axis*N + v]
+    sel_am = (sel % 3) * N + torch.div(sel, 3, rounding_mode='floor')                        # (v, a) -> a*N + v
+    corner_idx = [gather(looked[j], sel_am) for j in range(4)]                               # [M] each
     valid = (corner_idx[0] != N) & (corner_idx[1] != N) & (corner_idx[2] != N) & (corner_idx[3] != N)
     keep = valid.nonzero()[:, 0]
     q = [gather(ci, keep) for ci in corner_idx]                                              # 4 x (L,)

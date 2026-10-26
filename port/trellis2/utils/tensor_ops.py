@@ -23,7 +23,8 @@ def unique_rows(coords: torch.Tensor) -> torch.Tensor:
     return torch.stack(out[::-1], dim=1).to(coords.dtype)
 
 
-ROW_CHUNK = int(os.environ.get('TRELLIS_ROW_CHUNK', 1 << 20))
+# Rows per chunk for very large gathers (memory bound only; see TORCH_CONV_CHUNK on why chunks are costly).
+ROW_CHUNK = int(os.environ.get('TRELLIS_ROW_CHUNK', 1 << 24))
 
 
 def row_chunks(n: int, chunk: int = None):
@@ -162,42 +163,62 @@ class NeighborTable:
         key = lambda b_, x_, y_, z_: ((b_ * self.g[1] + x_) * self.g[2] + y_) * self.g[3] + z_
         bkey = key(b, bx, by, bz)
 
-        # slot of every voxel's brick via sort + cumsum (no run-heavy gather)
+        # Work in brick-sorted voxel order: voxels of a brick are contiguous, so per-voxel brick
+        # quantities can be expanded from per-brick values with scatter-at-run-start + cumsum
+        # (gathers whose indices form runs of equal values are ~15x slower on TPU).
         sk, order = torch.sort(bkey)
+        order = order.int()
         new = torch.ones_like(sk)
         new[1:] = (sk[1:] != sk[:-1]).int()
-        s_sorted = torch.cumsum(new, 0, dtype=torch.int32) - 1
+        s_sorted = torch.cumsum(new, 0, dtype=torch.int32) - 1                 # brick slot, sorted order
         self.num_bricks = int(s_sorted[-1]) + 1 if N else 0
         self.s = torch.empty_like(s_sorted)
-        self.s.index_copy_(0, order, s_sorted)
-        # dense brick-key -> slot table (only used at build time, for halo insertion)
-        junk = self.num_bricks                                           # writes for unoccupied bricks land here
+        self.s.index_copy_(0, order.long(), s_sorted)                           # back to voxel order
+        first = new.nonzero()[:, 0]                                             # run starts (unique, sorted)
+        brick_keys = sk.index_select(0, first)                                  # [num_bricks], sorted unique
+        # dense brick-key -> slot table; unoccupied bricks map to a junk slot (never read)
+        junk = self.num_bricks
         slot = torch.full((self.g[0] * self.g[1] * self.g[2] * self.g[3],), junk, dtype=torch.int32, device=dev)
-        first = new.nonzero()[:, 0]
-        slot.index_copy_(0, sk.index_select(0, first).long(), s_sorted.index_select(0, first))
+        slot.index_copy_(0, brick_keys.long(), torch.arange(self.num_bricks, dtype=torch.int32, device=dev))
 
         vol = Hh ** 3
+        # Layout: [occupied bricks | junk brick] * vol (the junk brick absorbs nothing and is never read).
         self.table = torch.full(((self.num_bricks + 1) * vol,), N, dtype=torch.int32, device=dev)
-        rows = torch.arange(N, dtype=torch.int32, device=dev)
-        # voxel v appears in brick (own + e) at halo coordinate l - 8e + 1, valid only if in [0, 9]
-        for ex in (-1, 0, 1):
-            for ey in (-1, 0, 1):
-                for ez in (-1, 0, 1):
-                    rx, ry, rz = self.lx - B * ex + 1, self.ly - B * ey + 1, self.lz - B * ez + 1
-                    if ex == ey == ez == 0:
-                        pos = self.s * vol + (rx * Hh + ry) * Hh + rz
-                        self.table.index_copy_(0, pos.long(), rows)
-                        continue
-                    m = (rx >= 0) & (rx < Hh) & (ry >= 0) & (ry < Hh) & (rz >= 0) & (rz < Hh)
-                    sel = m.nonzero()[:, 0]
-                    if sel.numel() == 0:
-                        continue
-                    tkey = key(b.index_select(0, sel), bx.index_select(0, sel) + ex,
-                               by.index_select(0, sel) + ey, bz.index_select(0, sel) + ez)
-                    ts = slot.index_select(0, tkey)
-                    pos = ts * vol + (rx.index_select(0, sel) * Hh + ry.index_select(0, sel)) * Hh + rz.index_select(0, sel)
-                    self.table.index_copy_(0, pos.long(), sel.int())
+        lxs, lys, lzs = (t.index_select(0, order) for t in (self.lx, self.ly, self.lz))  # sorted order
+        g1, g2, g3 = self.g[1], self.g[2], self.g[3]
+        # voxel v appears in brick (own + e) at halo coordinate l - 8e + 1, valid only if in [0, 9].
+        # Vectorized over the 27 offsets e (offsets are device tensors, not Python scalars: TorchTPU
+        # compiles scalar constants into programs, so a Python loop over e would compile 27 programs
+        # per level per new input). Processed in 3 slabs of 9 to bound memory. Valid entries (~1.95N
+        # of 27N) are compacted with one nonzero and inserted with ONE scatter (scatter cost is per
+        # update on TPU).
+        E = torch.stack(torch.meshgrid(*[torch.arange(-1, 2)] * 3, indexing='ij'), -1).reshape(27, 3).to(dev, torch.int32)
+        delta = (E[:, 0] * g2 + E[:, 1]) * g3 + E[:, 2]                         # brick-key offset of brick + e
+        nb_all = slot.index_select(0, (brick_keys.unsqueeze(0) + delta.unsqueeze(1)).reshape(-1)).view(27, -1)
+        d_all = torch.cat([nb_all[:, :1], nb_all[:, 1:] - nb_all[:, :-1]], dim=1)   # per-brick slot deltas
+        positions, masks = [], []
+        for sl in range(3):
+            e = E[sl * 9:(sl + 1) * 9]                                          # [9, 3]
+            rx = lxs.unsqueeze(0) - B * e[:, :1] + 1                            # [9, N]
+            ry = lys.unsqueeze(0) - B * e[:, 1:2] + 1
+            rz = lzs.unsqueeze(0) - B * e[:, 2:3] + 1
+            # expand per-brick slot -> per-voxel (brick-sorted order): scatter deltas at run starts, cumsum
+            ts = torch.cumsum(torch.zeros(9, N, dtype=torch.int32, device=dev).index_copy(1, first, d_all[sl * 9:(sl + 1) * 9]), 1, dtype=torch.int32)
+            m = (rx >= 0) & (rx < Hh) & (ry >= 0) & (ry < Hh) & (rz >= 0) & (rz < Hh)
+            positions.append((ts * vol + (rx * Hh + ry) * Hh + rz).reshape(-1))
+            masks.append(m.reshape(-1))
+        keep = torch.cat(masks).nonzero()[:, 0]
+        rows_sorted = order.index_select(0, (keep % N).int()) if N else order
+        self.table.index_copy_(0, torch.cat(positions).index_select(0, keep).long(), rows_sorted)
         # the junk brick may have received writes; it is never read (lookups use each voxel's own brick)
+
+    def lookup_many(self, offsets) -> torch.Tensor:
+        """[len(offsets), N] row indices for each (dx, dy, dz) offset, with a single gather."""
+        Hh = self.H
+        base = self.s * Hh ** 3 + ((self.lx + 1) * Hh + (self.ly + 1)) * Hh + (self.lz + 1)
+        o = torch.tensor(offsets, dtype=torch.int32, device=base.device)          # device tensor: one program
+        pos = base.unsqueeze(0) + ((o[:, :1] * Hh + o[:, 1:2]) * Hh + o[:, 2:3])
+        return self.table.index_select(0, pos.reshape(-1)).view(len(offsets), -1)
 
     def lookup(self, dx: int, dy: int, dz: int, rows: torch.Tensor = None) -> torch.Tensor:
         """Row index of voxel + (dx, dy, dz) for every voxel (or for `rows`), N if absent."""

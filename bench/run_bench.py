@@ -33,6 +33,7 @@ def main():
     ap.add_argument('--repeats', type=int, default=3, help='runs per (image, seed); run 0 is first-seen')
     ap.add_argument('--no-warmup', action='store_true')
     ap.add_argument('--record', type=int, default=0, help='record stage I/O for the first N images (seed 0, run 0)')
+    ap.add_argument('--decode-offload', action='store_true', help='move flow models to host during decode (upstream low_vram strategy; needed for 32 GB HBM)')
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
 
@@ -53,6 +54,8 @@ def main():
     load_s = time.perf_counter() - t0
     timer = H.StageTimer(args.device)
     H.instrument(pipe, timer)
+    if args.decode_offload:
+        H.enable_decode_offload(pipe, timer)
 
     info = H.env_info(args.device)
     info.update(vars(args))
@@ -70,12 +73,14 @@ def main():
             meshes = pipe.run(img, seed=seed, preprocess_image=False, pipeline_type=args.pipeline_type)
         wall = time.perf_counter() - t
         m = meshes[0]
+        health = H.check_outputs(m)
         stages = timer.summary()
         stats = {
             'num_vertices': int(m.vertices.shape[0]), 'num_faces': int(m.faces.shape[0]),
             'num_tex_voxels': int(m.coords.shape[0]),
             'peak_mem_gb': H.peak_mem_gb(args.device), 'wall_seconds': wall,
             'ss_tokens': timer.meta.get('shape_flow_lr_tokens'), 'hr_tokens': timer.meta.get('shape_flow_hr_tokens'),
+            'health': health,
         }
         if record:
             rec = timer.record

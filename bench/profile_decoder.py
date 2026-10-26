@@ -59,20 +59,23 @@ def main():
 
     # leaf-level categories (non-overlapping)
     CT.build_neighbor_map = timed('conv.neighbor_map', CT.build_neighbor_map)
-    CT.submanifold_conv3d = timed('conv.gather_matmul', CT.submanifold_conv3d)
+    calls = []
+    _orig_conv = CT.submanifold_conv3d
+    def conv_rec(feats, nbr, weight, bias=None):
+        H.sync(args.device); t0 = time.perf_counter()
+        out = _orig_conv(feats, nbr, weight, bias)
+        H.sync(args.device); dt = time.perf_counter() - t0
+        calls.append((feats.shape[0], feats.shape[1], weight.shape[0], str(feats.dtype), dt))
+        return out
+    CT.submanifold_conv3d = timed('conv.gather_matmul', conv_rec)
     S2C.SparseChannel2Spatial.forward = timed('c2s', S2C.SparseChannel2Spatial.forward)
     LayerNorm32.forward = timed('layernorm32', LayerNorm32.forward)
     torch.nn.Linear.forward = timed('linear', torch.nn.Linear.forward)
     import trellis2.utils.tensor_ops as TO
-    TO.VoxelTable.__init__ = timed('  vt.build', TO.VoxelTable.__init__)
-    TO.VoxelTable.lookup_cols = timed('  vt.lookup', TO.VoxelTable.lookup_cols)
-    captured = {}
-    orig_bnm = CT.build_neighbor_map
-    def capture_bnm(coords, *a):
-        if 'coords' not in captured or coords.shape[0] > captured['coords'].shape[0]:
-            captured['coords'] = coords
-        return orig_bnm(coords, *a)
-    CT.build_neighbor_map = capture_bnm
+    TO.NeighborTable.__init__ = timed('  nt.build', TO.NeighborTable.__init__)
+    TO.NeighborTable.lookup = timed('  nt.lookup', TO.NeighborTable.lookup)
+    import trellis2.modules.sparse.conv.conv_torch as CT2
+    CT2._conv_rows = timed('  conv.rows(chunk)', CT2._conv_rows)
     import trellis2.utils.fdg_mesh as FM
     import trellis2.models.sc_vaes.fdg_vae as FV
     FV.flexible_dual_grid_to_mesh = timed('mesh_extract', FV.flexible_dual_grid_to_mesh)
@@ -91,28 +94,14 @@ def main():
             print(f'== run {r}: total {total:.2f}s  (input tokens {x.coords.shape[0]})')
             for k in sorted(T, key=T.get, reverse=True):
                 print(f'  {k:22s} {T[k]:9.2f}s  calls={N[k]}')
+            if r == args.runs - 1:
+                agg = {}
+                for n, ci, co, dt_, sec in calls:
+                    a = agg.setdefault((n, ci, co, dt_), [0, 0.0]); a[0] += 1; a[1] += sec
+                for (n, ci, co, dt_), (c, sec) in sorted(agg.items(), key=lambda kv: -kv[1][1]):
+                    print(f'    conv N={n:>9d} Ci={ci:4d} Co={co:4d} {dt_:14s} calls={c:3d} total={sec:7.2f}s per={sec/c*1000:8.1f}ms')
+            calls.clear()
             print(f'  {"other (unattributed)":22s} {total - sum(T.values()) + sum(v for k, v in T.items() if k.startswith("  ")):9.2f}s', flush=True)
-
-        # step-by-step timing of one neighbor lookup on the largest real level
-        c = captured['coords']
-        def st(name, fn):
-            for _ in range(2):
-                H.sync(args.device); t0 = time.perf_counter(); y = fn(); H.sync(args.device)
-            print(f'    {name:34s} {1000*(time.perf_counter()-t0):8.2f} ms', flush=True); return y
-        print(f'== lookup breakdown, N={c.shape[0]}')
-        tab = st('build', lambda: TO.VoxelTable(c))
-        print(f'    bricks={tab.num_bricks} local_entries={tab.local.shape[0]} slot_entries={tab.slot.shape[0]}')
-        b, x, y, z = st('coords -> columns', lambda: c.int().t().contiguous().unbind(0))
-        cols = [b, x + 1, y, z]
-        vol = tab.B ** tab.D
-        inside = st('inside mask', lambda: ((cols[0] >= 0) & ((cols[1] >> 3) + 1 < tab.gdims[1]) & ((cols[2] >> 3) + 1 < tab.gdims[2]) & ((cols[3] >> 3) + 1 < tab.gdims[3])))
-        bkey = st('brick key', lambda: tab._brick_key(cols))
-        s_ = st('slot gather', lambda: tab.slot.index_select(0, bkey))
-        lk = st('local key', lambda: s_ * vol + tab._local_key(cols))
-        st('local gather', lambda: tab.local.index_select(0, lk))
-        st('full lookup_cols', lambda: tab.lookup_cols(cols))
-        st('sorted-idx local gather', lambda: tab.local.index_select(0, torch.sort(lk)[0]))
-        st('feats gather [N,64] bf16', lambda: torch.randn(c.shape[0], 64, device=c.device, dtype=torch.bfloat16).index_select(0, torch.randint(0, c.shape[0], (c.shape[0],), device=c.device)))
 
 
 if __name__ == '__main__':

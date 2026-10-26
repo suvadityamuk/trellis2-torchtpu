@@ -15,12 +15,13 @@ python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 # Upstream code at the pinned commit (with the eigen submodule for o-voxel)
 mkdir -p /work && cd /work
 if [ ! -d TRELLIS.2 ]; then
-  git clone -q --recursive https://github.com/microsoft/TRELLIS.2 && git -C TRELLIS.2 checkout -q $UPSTREAM_COMMIT
-  git -C TRELLIS.2 submodule update --init --recursive -q
+  git clone -q https://github.com/microsoft/TRELLIS.2 && git -C TRELLIS.2 checkout -q $UPSTREAM_COMMIT
 fi
 
 if [ ! -f "$WHEELS/.done" ]; then
   mkdir -p "$WHEELS"
+  # eigen submodule (gitlab) is only needed to build o-voxel; retry transient network failures
+  for i in 1 2 3 4; do git -C /work/TRELLIS.2 submodule update --init --recursive -q && break; sleep $((2**i)); done
   PYTAG=$(python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
   pip download -q --no-deps -d "$WHEELS" \
     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.3/flash_attn-2.7.3+cu12torch2.6cxx11abiFALSE-${PYTAG}-${PYTAG}-linux_x86_64.whl"

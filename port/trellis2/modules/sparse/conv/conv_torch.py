@@ -22,7 +22,10 @@ from ....utils.tensor_ops import row_chunks, NeighborTable
 # 'loop': accumulate one kernel offset at a time (low memory).
 # 'im2col': one big gather + a single GEMM per row chunk (fewer, larger ops).
 TORCH_CONV_ALGO = os.environ.get('TORCH_CONV_ALGO', 'loop')
-TORCH_CONV_CHUNK = int(os.environ.get('TORCH_CONV_CHUNK', 1 << 20))
+# Rows per chunk. On TPU a gather costs ~O(table size) regardless of rows gathered, so small
+# chunks multiply the cost (1M-row chunks: 25.6 s vs 0.9 s unchunked for one conv at 14.8M
+# voxels); chunking only exists as a memory bound for extreme inputs.
+TORCH_CONV_CHUNK = int(os.environ.get('TORCH_CONV_CHUNK', 1 << 24))
 
 
 def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, dilation=1, padding=None, bias=True, indice_key=None):
@@ -68,13 +71,9 @@ def build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
     N = coords.shape[0]
     own = torch.arange(N, dtype=torch.int32, device=coords.device)
     offsets = torch.stack(torch.meshgrid(*[torch.arange(-1, 2)] * 3, indexing='ij'), dim=-1).reshape(-1, 3).tolist()
-    idx, valid = [], []
-    for dx, dy, dz in offsets:                                  # kernel order matches flex_gemm
-        n = table.lookup(dx, dy, dz)
-        v = n != N
-        idx.append(torch.where(v, n, own))
-        valid.append(v)
-    return torch.stack(idx, dim=0), torch.stack(valid, dim=0)
+    n = table.lookup_many(offsets)                             # [27, N], kernel order matches flex_gemm
+    valid = n != N
+    return torch.where(valid, n, own.unsqueeze(0)), valid
 
 
 def _conv_rows(feats: torch.Tensor, idx: torch.Tensor, valid: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
@@ -84,12 +83,26 @@ def _conv_rows(feats: torch.Tensor, idx: torch.Tensor, valid: torch.Tensor, w: t
         cols = feats.index_select(0, idx.reshape(-1)).reshape(K, -1, Ci)                 # [K, n, Ci]
         cols = cols * valid.unsqueeze(-1).to(cols.dtype)
         return torch.einsum('knc,okc->no', cols, w)
+    # Rows are selected with *device-tensor* indices: TorchTPU bakes Python-scalar indices into
+    # compiled programs, so idx[k] / w[:, k] would compile 27 variants per shape for every new input.
+    wk_all = w.permute(1, 2, 0).contiguous()                                 # [K, Ci, Co]
+    validf = valid.to(feats.dtype)
     out = None
-    for k in range(K):
-        g = feats.index_select(0, idx[k]) * valid[k].unsqueeze(-1).to(feats.dtype)
-        y = g @ w[:, k].t()
+    for kt in _k_index(K, feats.device):
+        g = feats.index_select(0, idx.index_select(0, kt).view(-1)) * validf.index_select(0, kt).view(-1, 1)
+        y = g @ wk_all.index_select(0, kt).view(Ci, Co)
         out = y if out is None else out + y
     return out
+
+
+_K_INDEX = {}
+
+
+def _k_index(K, device):
+    key = (K, str(device))
+    if key not in _K_INDEX:
+        _K_INDEX[key] = [torch.tensor([k], dtype=torch.int32, device=device) for k in range(K)]
+    return _K_INDEX[key]
 
 
 def submanifold_conv3d(feats: torch.Tensor, nbr, weight: torch.Tensor, bias=None) -> torch.Tensor:
@@ -110,7 +123,9 @@ def submanifold_conv3d(feats: torch.Tensor, nbr, weight: torch.Tensor, bias=None
     if N <= chunk:
         out = _conv_rows(feats, idx, valid, w)
     else:
-        out = torch.cat([_conv_rows(feats, _pad_cols(idx[:, s:e], chunk, 0), _pad_cols(valid[:, s:e], chunk, False), w)[:e - s]
+        # contiguous slices: strided views of the [K, N] map trigger expensive relayouts on TPU
+        out = torch.cat([_conv_rows(feats, _pad_cols(idx[:, s:e].contiguous(), chunk, 0),
+                                    _pad_cols(valid[:, s:e].contiguous(), chunk, False), w)[:e - s]
                          for s, e in row_chunks(N, chunk)], dim=0)
     if bias is not None:
         out = out + bias
