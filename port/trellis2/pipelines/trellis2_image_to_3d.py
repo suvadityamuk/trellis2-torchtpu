@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from .base import Pipeline
 from . import samplers, rembg
+from ..utils.tensor_ops import unique_rows
 from ..modules.sparse import SparseTensor
 from ..modules import image_feature_extractor
 from ..representations import Mesh, MeshWithVoxel
@@ -330,7 +331,7 @@ class Trellis2ImageTo3DPipeline(Pipeline):
                 hr_coords[:, :1],
                 ((hr_coords[:, 1:] + 0.5) / lr_resolution * (hr_resolution // 16)).int(),
             ], dim=1)
-            coords = quant_coords.unique(dim=0)
+            coords = unique_rows(quant_coords)  # == quant_coords.unique(dim=0); unique_dim is missing on TPU
             num_tokens = coords.shape[0]
             if num_tokens < max_num_tokens or hr_resolution == 1024:
                 if hr_resolution != resolution:

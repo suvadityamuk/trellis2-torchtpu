@@ -12,6 +12,8 @@ import torch.nn.functional as F
 import pytest
 
 DEVICE = os.environ.get('DEVICE', 'cpu')
+# TPU defaults fp32 matmuls to a single bf16 pass; these tests check exact semantics.
+torch.set_float32_matmul_precision('highest')
 
 
 def random_voxels(B=2, R=24, p=0.15, seed=0):
@@ -89,3 +91,9 @@ def test_fdg_mesh_end_to_end_small():
     v, f = flexible_dual_grid_to_mesh(coords.to(DEVICE), torch.rand(N, 3).to(DEVICE), (torch.rand(N, 3) > 0.5).to(DEVICE),
                                       torch.rand(N, 1).to(DEVICE), aabb=[[-0.5] * 3, [0.5] * 3], grid_size=16)
     assert v.shape == (N, 3) and f.shape[1] == 3 and f.shape[0] > 0 and int(f.max()) < N
+
+
+def test_unique_rows_matches_unique_dim():
+    from trellis2.utils.tensor_ops import unique_rows
+    c = torch.randint(0, 9, (5000, 4)).int()
+    assert torch.equal(unique_rows(c.to(DEVICE)).cpu(), c.unique(dim=0))

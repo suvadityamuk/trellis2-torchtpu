@@ -1,0 +1,105 @@
+"""
+TRELLIS.2 latency benchmark (same script for GPU upstream, GPU port, TPU port).
+
+Example:
+  python bench/run_bench.py --impl upstream --device cuda --num-images 8 --repeats 3 --out results/a100_upstream
+  python bench/run_bench.py --impl port --device tpu --num-images 8 --repeats 3 --out results/tpu_port
+
+Per image: run #0 is the first time the pipeline sees that image's shapes (on TPU this
+includes XLA compilation for every new shape), runs #1.. are repeats of the same input.
+A global warmup on a separate image precedes everything (unless --no-warmup).
+"""
+import os
+import sys
+import json
+import glob
+import time
+import argparse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness as H  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--impl', choices=['upstream', 'port'], required=True)
+    ap.add_argument('--device', default='cuda')
+    ap.add_argument('--pipeline-type', default='1024_cascade')
+    ap.add_argument('--image-dir', default=os.path.join(H.ROOT, 'third_party', 'TRELLIS.2', 'assets', 'example_image'))
+    ap.add_argument('--num-images', type=int, default=8)
+    ap.add_argument('--image-offset', type=int, default=1, help='image 0 is reserved for global warmup')
+    ap.add_argument('--seeds', default='0')
+    ap.add_argument('--repeats', type=int, default=3, help='runs per (image, seed); run 0 is first-seen')
+    ap.add_argument('--no-warmup', action='store_true')
+    ap.add_argument('--record', type=int, default=0, help='record stage I/O for the first N images (seed 0, run 0)')
+    ap.add_argument('--out', required=True)
+    args = ap.parse_args()
+
+    import torch
+    from PIL import Image
+    os.makedirs(args.out, exist_ok=True)
+    seeds = [int(s) for s in args.seeds.split(',')]
+    images = sorted(glob.glob(os.path.join(args.image_dir, '*')))
+    warm_img, bench_imgs = images[0], images[args.image_offset:args.image_offset + args.num_images]
+
+    t0 = time.perf_counter()
+    pipe = H.load_pipeline(args.impl, args.device)
+    H.sync(args.device)
+    load_s = time.perf_counter() - t0
+    timer = H.StageTimer(args.device)
+    H.instrument(pipe, timer)
+
+    info = H.env_info(args.device)
+    info.update(vars(args))
+    info['load_seconds'] = load_s
+    json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
+    print(json.dumps(info, indent=2), flush=True)
+
+    def run_once(img_path, seed, record=False):
+        img = pipe.preprocess_image(Image.open(img_path))   # CPU only (inputs are RGBA -> no rembg)
+        timer.reset(record=record)
+        H.reset_peak(args.device)
+        t = time.perf_counter()
+        with timer.span('total'):
+            meshes = pipe.run(img, seed=seed, preprocess_image=False, pipeline_type=args.pipeline_type)
+        wall = time.perf_counter() - t
+        m = meshes[0]
+        stages = timer.summary()
+        stats = {
+            'num_vertices': int(m.vertices.shape[0]), 'num_faces': int(m.faces.shape[0]),
+            'num_tex_voxels': int(m.coords.shape[0]),
+            'peak_mem_gb': H.peak_mem_gb(args.device), 'wall_seconds': wall,
+        }
+        if record:
+            rec = timer.record
+            stats['ss_tokens'] = int(rec['shape_flow_lr']['args'][0]['coords'].shape[0])
+            stats['hr_tokens'] = int(rec['shape_flow_hr']['args'][0]['coords'].shape[0])
+            rec['final_mesh'] = H.to_cpu(m)
+            rec['final_tex'] = {'coords': m.coords.cpu(), 'attrs': m.attrs.cpu()}
+            name = os.path.splitext(os.path.basename(img_path))[0][:12]
+            torch.save(rec, os.path.join(args.out, f'record_{name}_s{seed}.pt'))
+        return stages, stats
+
+    if not args.no_warmup:
+        print(f'[warmup] {os.path.basename(warm_img)}', flush=True)
+        st, ss = run_once(warm_img, seeds[0])
+        with open(os.path.join(args.out, 'warmup.json'), 'w') as f:
+            json.dump({'stages': st, 'stats': ss}, f, indent=2)
+        print(f"[warmup] total={st['total']:.2f}s", flush=True)
+
+    with open(os.path.join(args.out, 'runs.jsonl'), 'a') as f:
+        for ii, img_path in enumerate(bench_imgs):
+            for seed in seeds:
+                for r in range(args.repeats):
+                    rec = (ii < args.record and seed == seeds[0] and r == 0)
+                    stages, stats = run_once(img_path, seed, record=rec)
+                    row = {'image': os.path.basename(img_path), 'image_idx': ii, 'seed': seed, 'run': r,
+                           'impl': args.impl, 'device': args.device, 'pipeline_type': args.pipeline_type,
+                           'stages': stages, **stats}
+                    f.write(json.dumps(row) + '\n'); f.flush()
+                    print(f"[{ii}:{seed}:{r}] total={stages['total']:.2f}s " +
+                          ' '.join(f'{k}={v:.2f}' for k, v in stages.items() if k != 'total'), flush=True)
+
+
+if __name__ == '__main__':
+    main()
