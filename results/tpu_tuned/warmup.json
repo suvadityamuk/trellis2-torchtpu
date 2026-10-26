@@ -1,0 +1,30 @@
+{
+  "stages": {
+    "cond_512": 0.17571876000147313,
+    "cond_1024": 0.20252579000225523,
+    "ss_flow": 5.019914675998734,
+    "ss_decode": 0.1321309699997073,
+    "shape_flow_lr": 8.609044542994525,
+    "shape_upsample": 204.61806353900465,
+    "shape_flow_hr": 17.61662305599748,
+    "tex_flow": 8.294155162999232,
+    "mesh_extract": 49.874872289998166,
+    "shape_decode": 348.8559282540009,
+    "tex_decode": 4.786494145999313,
+    "total": 625.4162890660009
+  },
+  "stats": {
+    "num_vertices": 6356408,
+    "num_faces": 12911244,
+    "num_tex_voxels": 6356408,
+    "peak_mem_gb": 31.238506317138672,
+    "wall_seconds": 625.4163548459983,
+    "ss_tokens": 2889,
+    "hr_tokens": 13951,
+    "health": {
+      "vertex_abs_sum": 4339721.5,
+      "attr_mean": 0.6465790867805481,
+      "faces_max": 6356407
+    }
+  }
+}
