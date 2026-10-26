@@ -16,7 +16,7 @@ import os
 import torch
 import torch.nn as nn
 from .. import SparseTensor
-from ....utils.tensor_ops import row_chunks, pad_rows
+from ....utils.tensor_ops import row_chunks, NeighborTable
 
 
 # 'loop': accumulate one kernel offset at a time (low memory).
@@ -52,74 +52,75 @@ def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, d
     self.weight = nn.Parameter(self.weight.permute(0, 2, 3, 4, 1).contiguous())
 
 
-def build_neighbor_map(coords: torch.Tensor, kernel_size, dilation) -> torch.Tensor:
+def build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
     """
     Args:
         coords: [N, 4] int (batch, x, y, z)
     Returns:
-        [N, K] int32 neighbor indices into coords; N (one past the end) marks a missing neighbor.
-    Built one kernel offset at a time so peak memory stays O(N) (decoders reach millions of voxels).
+        (idx, valid): [K, N] int32 / bool, one row per kernel offset in flex_gemm's kernel order.
+        idx[k, i] is the row of voxel i's k-th neighbor; where that neighbor is missing, idx holds
+        i itself and valid is False (the gathered row is zeroed). Pointing missing entries at a
+        shared sentinel row would create long runs of equal gather indices, which are ~15x slower
+        than unique indices on TPU.
     """
-    device = coords.device
+    assert tuple(kernel_size) == (3, 3, 3) and tuple(dilation) == (1, 1, 1), 'torch backend: 3x3x3, dilation 1'
+    table = NeighborTable(coords)
     N = coords.shape[0]
-    c = coords.long()
-    # Pad every spatial extent by the kernel radius so out-of-range neighbors
-    # can never alias a valid key, then linearize.
-    r = [(k // 2) * d for k, d in zip(kernel_size, dilation)]
-    ext = (c[:, 1:].max(0).values + 1).tolist()
-    W, H, D = [e + 2 * ri for e, ri in zip(ext, r)]
-    base = ((c[:, 0] * W + (c[:, 1] + r[0])) * H + (c[:, 2] + r[1])) * D + (c[:, 3] + r[2])
-    sorted_keys, order = torch.sort(base)
-    order = order.int()
-    missing = torch.full((N,), N, dtype=torch.int32, device=device)
-
-    offsets = torch.stack(torch.meshgrid(
-        *[torch.arange(-(k // 2) * d, k // 2 * d + 1, d) for k, d in zip(kernel_size, dilation)],
-        indexing='ij'
-    ), dim=-1).reshape(-1, 3).tolist()                       # kernel order matches flex_gemm
-    cols = []
-    for dx, dy, dz in offsets:
-        q = base + (dx * H + dy) * D + dz                     # linearized key of coords + offset
-        pos = torch.searchsorted(sorted_keys, q).clamp_(max=N - 1)
-        cols.append(torch.where(sorted_keys[pos] == q, order[pos], missing))
-    return torch.stack(cols, dim=1)
+    own = torch.arange(N, dtype=torch.int32, device=coords.device)
+    offsets = torch.stack(torch.meshgrid(*[torch.arange(-1, 2)] * 3, indexing='ij'), dim=-1).reshape(-1, 3).tolist()
+    idx, valid = [], []
+    for dx, dy, dz in offsets:                                  # kernel order matches flex_gemm
+        n = table.lookup(dx, dy, dz)
+        v = n != N
+        idx.append(torch.where(v, n, own))
+        valid.append(v)
+    return torch.stack(idx, dim=0), torch.stack(valid, dim=0)
 
 
-def _conv_rows(feats_pad: torch.Tensor, nbr: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+def _conv_rows(feats: torch.Tensor, idx: torch.Tensor, valid: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    """idx/valid: [K, n] for n output voxels; w: [Co, K, Ci]."""
     Co, K, Ci = w.shape
     if TORCH_CONV_ALGO == 'im2col':
-        cols = feats_pad.index_select(0, nbr.reshape(-1)).reshape(-1, K * Ci)
-        return cols @ w.reshape(Co, K * Ci).t()
+        cols = feats.index_select(0, idx.reshape(-1)).reshape(K, -1, Ci)                 # [K, n, Ci]
+        cols = cols * valid.unsqueeze(-1).to(cols.dtype)
+        return torch.einsum('knc,okc->no', cols, w)
     out = None
     for k in range(K):
-        y = feats_pad.index_select(0, nbr[:, k]) @ w[:, k].t()
+        g = feats.index_select(0, idx[k]) * valid[k].unsqueeze(-1).to(feats.dtype)
+        y = g @ w[:, k].t()
         out = y if out is None else out + y
     return out
 
 
-def submanifold_conv3d(feats: torch.Tensor, nbr: torch.Tensor, weight: torch.Tensor, bias=None) -> torch.Tensor:
+def submanifold_conv3d(feats: torch.Tensor, nbr, weight: torch.Tensor, bias=None) -> torch.Tensor:
     """
     Args:
         feats: [N, Ci]
-        nbr: [N, K] neighbor map from `build_neighbor_map`
+        nbr: (idx, valid) neighbor map from `build_neighbor_map`
         weight: [Co, Kx, Ky, Kz, Ci]
-    Rows are processed in fixed-size chunks (last one padded with the "missing" index), which
-    bounds per-program memory and gives every chunk the same static shape (compile reuse on TPU).
+    Rows are processed in fixed-size chunks (last one padded and masked), which bounds per-program
+    memory and gives every chunk the same static shape (compile reuse on TPU).
     """
+    idx, valid = nbr
     N, Ci = feats.shape
     Co = weight.shape[0]
-    K = nbr.shape[1]
+    K = idx.shape[0]
     w = weight.reshape(Co, K, Ci)
-    feats_pad = torch.cat([feats, feats.new_zeros(1, Ci)], dim=0)                        # row N is zero
     chunk = TORCH_CONV_CHUNK
     if N <= chunk:
-        out = _conv_rows(feats_pad, nbr, w)
+        out = _conv_rows(feats, idx, valid, w)
     else:
-        out = torch.cat([_conv_rows(feats_pad, pad_rows(nbr[s:e], chunk, N), w)[:e - s]
+        out = torch.cat([_conv_rows(feats, _pad_cols(idx[:, s:e], chunk, 0), _pad_cols(valid[:, s:e], chunk, False), w)[:e - s]
                          for s, e in row_chunks(N, chunk)], dim=0)
     if bias is not None:
         out = out + bias
     return out
+
+
+def _pad_cols(x: torch.Tensor, n: int, value) -> torch.Tensor:
+    if x.shape[1] == n:
+        return x
+    return torch.cat([x, x.new_full((x.shape[0], n - x.shape[1]), value)], dim=1)
 
 
 def sparse_conv3d_forward(self, x: SparseTensor) -> SparseTensor:

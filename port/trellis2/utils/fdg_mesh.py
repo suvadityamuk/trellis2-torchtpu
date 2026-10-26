@@ -13,7 +13,7 @@ from typing import *
 import os
 import numpy as np
 import torch
-from .tensor_ops import chunked_index_select as gather, row_chunks, pad_rows, ROW_CHUNK
+from .tensor_ops import chunked_index_select as gather, row_chunks, pad_rows, ROW_CHUNK, VoxelTable, NeighborTable
 
 __all__ = ["flexible_dual_grid_to_mesh"]
 
@@ -31,23 +31,12 @@ _QUAD_SPLIT_2 = [0, 1, 3, 3, 1, 2]
 def _lookup(coords: torch.Tensor, queries: torch.Tensor, grid_size: torch.Tensor) -> torch.Tensor:
     """
     Index of each query voxel in `coords`, or -1 if absent / out of the grid.
-    coords: [N, 3] int, queries: [M, 3] int. Large query sets are processed in fixed-size chunks.
+    coords: [N, 3] int, queries: [M, 3] int. Replaces o_voxel's CUDA hashmap with a dense
+    two-level voxel table (exact; out-of-grid queries can never match an in-grid voxel).
     """
-    W, H, D = [int(g) + 2 for g in grid_size.tolist()]   # +1 padding on each side -> no aliasing
-    def lin(c):
-        c = c.long() + 1
-        return (c[:, 0] * H + c[:, 1]) * D + c[:, 2]
-    sorted_keys, order = torch.sort(lin(coords))
-    gs = grid_size.to(queries.device)
-    def run(q):
-        qk = lin(q)
-        pos = torch.searchsorted(sorted_keys, qk).clamp_(max=sorted_keys.shape[0] - 1)
-        found = (sorted_keys.index_select(0, pos) == qk) & ((q >= 0) & (q < gs)).all(dim=1)
-        return torch.where(found, order.index_select(0, pos), torch.full_like(pos, -1))
-    M = queries.shape[0]
-    if M <= ROW_CHUNK:
-        return run(queries)
-    return torch.cat([run(pad_rows(queries[s:e], ROW_CHUNK))[:e - s] for s, e in row_chunks(M)], dim=0)
+    table = VoxelTable(torch.cat([torch.zeros_like(coords[:, :1]), coords], dim=1))
+    q = torch.cat([torch.zeros_like(queries[:, :1]), queries], dim=1)
+    return table.lookup(q, missing=-1).long()
 
 
 @torch.no_grad()
@@ -83,37 +72,50 @@ def flexible_dual_grid_to_mesh(
         grid_size = torch.as_tensor(np.array(grid_size), dtype=torch.int32, device=device)
         voxel_size = (aabb[1] - aabb[0]) / grid_size
 
+    # Column-wise (one 1-D tensor per axis) throughout: narrow [N, 3] / [M, 4] tensors have their
+    # minor dim padded to 128 lanes on TPU, so row-major small-width math is ~30-40x more expensive.
     N = dual_vertices.shape[0]
-    offs = torch.tensor(_EDGE_NEIGHBOR_VOXEL_OFFSET, dtype=torch.int, device=device)      # (3, 4, 3)
-    # Upstream: (coords[:, None, None] + offs)[intersected_flag]. A multi-dim boolean mask over
-    # an (N, 3, 4, 3) tensor lowers very poorly on TPU (~50 s / >20 GB at 4M voxels), so select
-    # (voxel, axis) pairs with a 1-D nonzero (same row-major order) and gather rows instead.
-    sel = intersected_flag.reshape(-1).nonzero()[:, 0]
-    vox, axis = sel // 3, sel % 3
-    connected_voxel = gather(coords, vox)[:, None, :] + gather(offs, axis)  # (M, 4, 3)
-    M = connected_voxel.shape[0]
-    idx = _lookup(coords, connected_voxel.reshape(-1, 3), grid_size).reshape(M, 4)
-    valid = (idx >= 0).all(dim=1)
-    quad_indices = gather(idx, valid.nonzero()[:, 0]).int()                        # (L, 4)
+    cx, cy, cz = coords.int().t().contiguous().unbind(0)
+    table = NeighborTable(torch.stack([torch.zeros_like(cx), cx, cy, cz], dim=1))
 
-    mesh_vertices = (coords.float() + dual_vertices) * voxel_size + aabb[0].reshape(1, 3)
-    split_1 = torch.tensor(_QUAD_SPLIT_1, dtype=torch.long, device=device)
-    split_2 = torch.tensor(_QUAD_SPLIT_2, dtype=torch.long, device=device)
+    # Upstream: connected = (coords[:, None, None] + offs)[intersected_flag] -> (M, 4, 3), then
+    # hashmap lookups. Here: look up every (axis, corner) offset for all voxels (unique, sorted
+    # gather indices -- the fast case on TPU), then pick the intersected (voxel, axis) pairs with a
+    # 1-D nonzero over the flattened [N, 3] mask (same row-major order as upstream).
+    sel = intersected_flag.reshape(-1).nonzero()[:, 0]
+    corner_idx = []
+    for j in range(4):
+        per_axis = [table.lookup(*_EDGE_NEIGHBOR_VOXEL_OFFSET[a][j]) for a in range(3)]   # 3 x [N]
+        corner_idx.append(gather(torch.stack(per_axis, dim=1).reshape(-1), sel))           # [M]
+    valid = (corner_idx[0] != N) & (corner_idx[1] != N) & (corner_idx[2] != N) & (corner_idx[3] != N)
+    keep = valid.nonzero()[:, 0]
+    q = [gather(ci, keep) for ci in corner_idx]                                              # 4 x (L,)
+
+    vs = voxel_size.float()
+    vx = (cx.float() + dual_vertices[:, 0]) * vs[0] + aabb[0, 0]
+    vy = (cy.float() + dual_vertices[:, 1]) * vs[1] + aabb[0, 1]
+    vz = (cz.float() + dual_vertices[:, 2]) * vs[2] + aabb[0, 2]
+    mesh_vertices = torch.stack([vx, vy, vz], dim=1)
+    # quad split 1: (0,1,2), (0,2,3); split 2: (0,1,3), (3,1,2)
+    tri1 = [q[0], q[1], q[2], q[0], q[2], q[3]]
+    tri2 = [q[0], q[1], q[3], q[3], q[1], q[2]]
     if split_weight is None:
-        def align(tris):
-            v = mesh_vertices
-            p = [gather(v, tris[:, j].long()) for j in range(4)]
-            n0 = torch.cross(p[1] - p[0], p[2] - p[0], dim=-1)
-            n1 = torch.cross(p[2] - p[1], p[3] - p[1], dim=-1)
-            return (n0 * n1).sum(dim=1, keepdim=True).abs()
-        t0 = quad_indices[:, split_1]
-        t1 = quad_indices[:, split_2]
-        mesh_triangles = torch.where(align(t0) > align(t1), t0, t1).reshape(-1, 3)
+        def P(i):
+            return gather(vx, i), gather(vy, i), gather(vz, i)
+        def cross(a, b):
+            return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+        def sub(a, b):
+            return a[0] - b[0], a[1] - b[1], a[2] - b[2]
+        def align(t):   # upstream: |cross(t1-t0, t2-t0) . cross(t2-t1, t3-t1)| over the 6-tuple t
+            p0, p1, p2, p3 = P(t[0]), P(t[1]), P(t[2]), P(t[3])
+            n0 = cross(sub(p1, p0), sub(p2, p0))
+            n1 = cross(sub(p2, p1), sub(p3, p1))
+            return (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]).abs()
+        use1 = align(tri1) > align(tri2)
     else:
-        sw = gather(split_weight.reshape(-1), quad_indices.reshape(-1).long()).reshape(-1, 4)
-        mesh_triangles = torch.where(
-            (sw[:, 0] * sw[:, 2] > sw[:, 1] * sw[:, 3])[:, None],
-            quad_indices[:, split_1],
-            quad_indices[:, split_2],
-        ).reshape(-1, 3)
+        sw = split_weight.reshape(-1).float()
+        w = [gather(sw, qi) for qi in q]
+        use1 = w[0] * w[2] > w[1] * w[3]
+    faces = [torch.where(use1, a, b) for a, b in zip(tri1, tri2)]                          # 6 x (L,)
+    mesh_triangles = torch.stack(faces, dim=1).reshape(-1, 3)
     return mesh_vertices, mesh_triangles

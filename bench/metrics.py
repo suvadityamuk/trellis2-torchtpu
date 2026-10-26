@@ -48,16 +48,35 @@ def sample_surface(v: np.ndarray, f: np.ndarray, n: int, seed: int = 0) -> np.nd
     return t[:, 0] + u[:, None] * (t[:, 1] - t[:, 0]) + w[:, None] * (t[:, 2] - t[:, 0])
 
 
-def mesh_distance(v1, f1, v2, f2, n: int = 200_000, thresholds=(0.002, 0.005, 0.01)) -> dict:
-    """Symmetric Chamfer (L1 mean of NN distances) and F-score on surface samples. Units: the
-    [-0.5, 0.5]^3 bounding cube, so 0.001 ~ one voxel at 1024^3."""
+def mesh_distance(v1, f1, v2, f2, n: int = 200_000, thresholds=(0.001, 0.002, 0.005), voxel: float = 1 / 1024) -> dict:
+    """
+    Geometric agreement of two meshes (units: the [-0.5, 0.5]^3 cube; one voxel at 1024^3 = ~0.001).
+    - vertex_nn_*: distance from each vertex to the nearest vertex of the other mesh (in voxels).
+      Extracted meshes have one vertex per voxel, so this directly measures vertex displacement.
+    - chamfer_l1 / fscore: surface samples of one mesh vs the *vertices* of the other (dense, ~1 per
+      voxel), so the sampling noise floor is ~half a voxel; 'self_chamfer_l1' measures that floor
+      (mesh 2's samples vs its own vertices).
+    """
     from scipy.spatial import cKDTree
-    v1, v2 = np.asarray(v1, np.float64), np.asarray(v2, np.float64)
+    v1, v2 = np.asarray(v1, np.float32), np.asarray(v2, np.float32)
+    t1, t2 = cKDTree(v1), cKDTree(v2)
+    rng = np.random.default_rng(0)
+    s1 = v1[rng.choice(len(v1), size=min(n, len(v1)), replace=False)]
+    s2 = v2[rng.choice(len(v2), size=min(n, len(v2)), replace=False)]
+    dv12, _ = t2.query(s1, workers=-1)
+    dv21, _ = t1.query(s2, workers=-1)
     p1, p2 = sample_surface(v1, np.asarray(f1), n), sample_surface(v2, np.asarray(f2), n)
-    d12, _ = cKDTree(p2).query(p1, workers=-1)
-    d21, _ = cKDTree(p1).query(p2, workers=-1)
-    res = {'chamfer_l1': 0.5 * (d12.mean() + d21.mean()), 'hausdorff_95': max(np.percentile(d12, 95), np.percentile(d21, 95)),
-           'n_vertices': [len(v1), len(v2)], 'n_faces': [len(f1), len(f2)]}
+    d12, _ = t2.query(p1, workers=-1)
+    d21, _ = t1.query(p2, workers=-1)
+    dself, _ = t2.query(p2, workers=-1)
+    res = {
+        'vertex_nn_mean_vox': 0.5 * (dv12.mean() + dv21.mean()) / voxel,
+        'vertex_nn_p99_vox': max(np.percentile(dv12, 99), np.percentile(dv21, 99)) / voxel,
+        'vertex_exact_frac': 0.5 * ((dv12 < 1e-6).mean() + (dv21 < 1e-6).mean()),
+        'chamfer_l1': 0.5 * (d12.mean() + d21.mean()), 'self_chamfer_l1': dself.mean(),
+        'hausdorff_95': max(np.percentile(d12, 95), np.percentile(d21, 95)),
+        'n_vertices': [len(v1), len(v2)], 'n_faces': [len(f1), len(f2)],
+    }
     for t in thresholds:
         p, r = (d12 < t).mean(), (d21 < t).mean()
         res[f'fscore@{t}'] = 2 * p * r / max(p + r, 1e-12)

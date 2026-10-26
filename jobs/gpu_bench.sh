@@ -28,6 +28,6 @@ fi
 if has parity && [ -d ${REF_DIR:-$OUT/upstream} ]; then
   # teacher-forced parity of the port vs upstream on the same GPU (isolates implementation from hardware)
   ATTN_BACKEND=sdpa SPARSE_ATTN_BACKEND=sdpa SPARSE_CONV_BACKEND=torch \
-    python bench/parity.py --device cuda --records ${REF_DIR:-$OUT/upstream} --out $OUT/parity_port_cuda.json 2>&1 | tail -n 200 > $OUT/parity.log || true
+    python bench/parity.py --device cuda --records ${REF_DIR:-$OUT/upstream} --out $OUT/parity_port_cuda${TAG_SUFFIX:-}.json ${PARITY_ARGS:-} 2>&1 | tail -n 200 > $OUT/parity${TAG_SUFFIX:-}.log || true
 fi
 echo DONE

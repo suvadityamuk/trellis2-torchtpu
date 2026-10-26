@@ -1,6 +1,7 @@
 from typing import *
 import torch
 import torch.nn as nn
+from ....utils.tensor_ops import chunked_index_select
 from .. import SparseTensor
 
 
@@ -73,19 +74,22 @@ class SparseChannel2Spatial(nn.Module):
                 raise ValueError('Cache not found. Provide subdivision tensor or pair SparseChannel2Spatial with SparseSpatial2Channel.')
             else:
                 sub = subdivision.feats         # [N, self.factor ** DIM]
-                N_leaf = sub.sum(dim=-1)        # [N]
-                subidx = sub.nonzero()[:, -1]
-                new_coords = x.coords.clone().detach()
-                new_coords[:, 1:] *= self.factor
-                new_coords = torch.repeat_interleave(new_coords, N_leaf, dim=0, output_size=subidx.shape[0])
+                # Upstream: subidx = sub.nonzero()[:, -1] and parent rows via repeat_interleave(N_leaf).
+                # A 1-D nonzero over the flattened mask yields the same (row-major) order and gives
+                # parent/child directly; repeat_interleave and 2-D nonzero are very slow on TPU.
+                flat = sub.reshape(-1).nonzero()[:, 0]
+                idx = torch.div(flat, self.factor ** DIM, rounding_mode='floor')
+                subidx = flat - idx * self.factor ** DIM
+                new_coords = chunked_index_select(x.coords, idx)
+                new_coords = torch.cat([new_coords[:, :1], new_coords[:, 1:] * self.factor], dim=1)
                 for i in range(DIM):
-                    new_coords[:, i+1] += subidx // self.factor ** i % self.factor
-                idx = torch.repeat_interleave(torch.arange(x.coords.shape[0], device=x.device), N_leaf, dim=0, output_size=subidx.shape[0])
+                    new_coords[:, i+1] += (subidx // self.factor ** i % self.factor).to(new_coords.dtype)
         else:
             new_coords, idx, subidx = cache
 
         x_feats = x.feats.reshape(x.feats.shape[0] * self.factor ** DIM, -1)
-        new_feats = x_feats[idx * self.factor ** DIM + subidx]
+        # == x_feats[idx * f**DIM + subidx]; chunked row gather bounds per-program memory on TPU
+        new_feats = chunked_index_select(x_feats, idx * self.factor ** DIM + subidx)
         out = SparseTensor(new_feats, new_coords, None if x._shape is None else torch.Size([x._shape[0], x._shape[1] // self.factor ** DIM]))
         out._scale = tuple([s / self.factor for s in x._scale])
         if cache is not None:           # only keep cache when subdiv following it

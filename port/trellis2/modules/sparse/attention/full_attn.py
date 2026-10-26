@@ -1,4 +1,5 @@
 from typing import *
+import os
 import torch
 from .. import VarLenTensor
 from .. import config
@@ -9,11 +10,28 @@ __all__ = [
 ]
 
 
+# Optional (TPU optimization, exact): pad the *query* length up to a multiple of this value.
+# Padded query rows are computed and dropped; keys/values are untouched, so outputs are identical.
+# TPU flash attention runs ~1.8x faster on aligned query lengths. 0 disables.
+PAD_Q = int(os.environ.get('TRELLIS_ATTN_PAD_Q', '0'))
+
+
+def _sdpa_pad_q(q, k, v):
+    """q/k/v: [1, H, L, C]."""
+    sdpa = torch.nn.functional.scaled_dot_product_attention
+    L = q.shape[2]
+    if PAD_Q and L % PAD_Q:
+        P = (L + PAD_Q - 1) // PAD_Q * PAD_Q
+        q = torch.cat([q, q.new_zeros(q.shape[0], q.shape[1], P - L, q.shape[3])], dim=2)
+        return sdpa(q, k, v)[:, :, :L]
+    return sdpa(q, k, v)
+
+
 def _varlen_sdpa(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, q_seqlen: List[int], kv_seqlen: List[int]) -> torch.Tensor:
     """
     q: [T_Q, H, C], k: [T_KV, H, C], v: [T_KV, H, Co] -> [T_Q, H, Co]
     """
-    sdpa = torch.nn.functional.scaled_dot_product_attention
+    sdpa = _sdpa_pad_q
     if len(q_seqlen) == 1:
         o = sdpa(q.transpose(0, 1).unsqueeze(0), k.transpose(0, 1).unsqueeze(0), v.transpose(0, 1).unsqueeze(0))
         return o[0].transpose(0, 1)

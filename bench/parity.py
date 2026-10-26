@@ -30,6 +30,8 @@ def main():
     ap.add_argument('--records', required=True)
     ap.add_argument('--image-dir', default=os.path.join(H.ROOT, 'third_party', 'TRELLIS.2', 'assets', 'example_image'))
     ap.add_argument('--out', required=True)
+    ap.add_argument('--sensitivity', action='store_true', help='also measure flow noise floor (CUDA: flash vs math SDPA)')
+    ap.add_argument('--limit', type=int, default=0, help='only the first N records')
     args = ap.parse_args()
 
     import torch
@@ -49,7 +51,7 @@ def main():
         return out, time.perf_counter() - t0
 
     results = {}
-    for rec_path in sorted(glob.glob(os.path.join(args.records, 'record_*.pt'))):
+    for rec_path in sorted(glob.glob(os.path.join(args.records, 'record_*.pt')))[:args.limit or None]:
         name = os.path.basename(rec_path)[len('record_'):-3]
         rec = torch.load(rec_path, weights_only=False)
         r = {}
@@ -74,6 +76,19 @@ def main():
             else:
                 r[stage] = MX.tensor_stats(out.float().cpu(), ref.float())
             r[stage]['seconds'] = dt
+            if args.sensitivity and args.device.startswith('cuda'):
+                # Noise floor: identical port code, only the SDPA kernel changes (flash -> memory-efficient;
+                # the math kernel would materialize a 12 x T x T attention matrix).
+                from torch.nn.attention import sdpa_kernel, SDPBackend
+                try:
+                    with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+                        alt = sampler.sample(pipe.models[model_key], x0, **kw, verbose=False).samples
+                    if hasattr(out, 'feats'):
+                        r[stage]['self_noise'] = MX.tensor_stats(alt.feats.float().cpu(), out.feats.float().cpu())
+                    else:
+                        r[stage]['self_noise'] = MX.tensor_stats(alt.float().cpu(), out.float().cpu())
+                except Exception as e:
+                    r[stage]['self_noise'] = {'error': repr(e)[:200]}
 
         # Sparse-structure decoder: logits and resulting occupancy
         s = rec['ss_decode']

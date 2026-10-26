@@ -37,7 +37,7 @@ def test_conv_matches_dense_conv3d():
     c = coords.long()
     grid[c[:, 0], :, c[:, 1], c[:, 2], c[:, 3]] = feats
     ref = F.conv3d(grid, w.permute(0, 4, 1, 2, 3), b, padding=1)[c[:, 0], :, c[:, 1], c[:, 2], c[:, 3]]
-    nbr = build_neighbor_map(coords.to(DEVICE), (3, 3, 3), (1, 1, 1))
+    nbr = build_neighbor_map(coords.to(DEVICE), (3, 3, 3), (1, 1, 1))   # [K, N]
     for algo in ['loop', 'im2col']:
         import trellis2.modules.sparse.conv.conv_torch as ct
         ct.TORCH_CONV_ALGO = algo
@@ -100,3 +100,81 @@ def test_unique_rows_matches_unique_dim():
     from trellis2.utils.tensor_ops import unique_rows
     c = torch.randint(0, 9, (5000, 4)).int()
     assert torch.equal(unique_rows(c.to(DEVICE)).cpu(), c.unique(dim=0))
+
+
+def test_channel2spatial_matches_upstream_formulation():
+    from trellis2.modules.sparse import SparseTensor
+    from trellis2.modules.sparse.spatial.spatial2channel import SparseChannel2Spatial
+    torch.manual_seed(0)
+    coords = random_voxels(B=1, R=20, p=0.2)
+    N = coords.shape[0]
+    feats = torch.randn(N, 8 * 5)
+    sub = torch.rand(N, 8) > 0.6
+    out = SparseChannel2Spatial(2)(SparseTensor(feats.to(DEVICE), coords.to(DEVICE)),
+                                   SparseTensor(sub.to(DEVICE), coords.to(DEVICE)))
+    # upstream reference (repeat_interleave formulation)
+    N_leaf = sub.sum(-1); subidx = sub.nonzero()[:, -1]
+    nc = coords.clone(); nc[:, 1:] *= 2
+    nc = torch.repeat_interleave(nc, N_leaf, dim=0)
+    for i in range(3):
+        nc[:, i + 1] += subidx // 2 ** i % 2
+    idx = torch.repeat_interleave(torch.arange(N), N_leaf)
+    ref = feats.reshape(N * 8, -1)[idx * 8 + subidx]
+    assert torch.equal(out.coords.cpu(), nc)
+    assert torch.allclose(out.feats.cpu(), ref)
+
+
+def test_voxel_table_matches_dict():
+    from trellis2.utils.tensor_ops import VoxelTable
+    c = random_voxels(B=2, R=30, p=0.1)
+    t = VoxelTable(c.to(DEVICE))
+    q = torch.cat([torch.randint(-1, 3, (5000, 1)), torch.randint(-10, 40, (5000, 3))], 1).int()
+    d = {tuple(r): i for i, r in enumerate(c.tolist())}
+    ref = torch.tensor([d.get(tuple(r), len(c)) for r in q.tolist()])
+    assert torch.equal(t.lookup(q.to(DEVICE)).cpu().long(), ref)
+
+
+def _fdg_reference(coords, dual_vertices, intersected, split_weight, grid=16):
+    """Direct transcription of o_voxel.flexible_dual_grid_to_mesh (train=False) with a dict hashmap."""
+    offs = torch.tensor([[[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+                         [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+                         [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]]], dtype=torch.int)
+    N = coords.shape[0]
+    table = {tuple(c): i for i, c in enumerate(coords.tolist())}
+    conn = (coords.reshape(N, 1, 1, 3) + offs.unsqueeze(0))[intersected]
+    M = conn.shape[0]
+    ids = torch.tensor([table.get(tuple(c), -1) if all(0 <= t < grid for t in c) else -1
+                        for c in conn.reshape(-1, 3).tolist()]).reshape(M, 4)
+    quads = ids[(ids >= 0).all(1)]
+    vs = 1.0 / grid
+    verts = (coords.float() + dual_vertices) * vs + torch.tensor([-0.5, -0.5, -0.5])
+    sw = split_weight[quads]
+    s1, s2 = torch.tensor([0, 1, 2, 0, 2, 3]), torch.tensor([0, 1, 3, 3, 1, 2])
+    tris = torch.where(sw[:, 0] * sw[:, 2] > sw[:, 1] * sw[:, 3], quads[:, s1], quads[:, s2]).reshape(-1, 3)
+    return verts, tris
+
+
+def test_fdg_mesh_matches_upstream_algorithm():
+    from trellis2.utils.fdg_mesh import flexible_dual_grid_to_mesh
+    torch.manual_seed(0)
+    coords = random_voxels(B=1, R=16, p=0.35)[:, 1:].contiguous()
+    N = coords.shape[0]
+    dv, inter, sw = torch.rand(N, 3), torch.rand(N, 3) > 0.5, torch.rand(N, 1)
+    rv, rf = _fdg_reference(coords, dv, inter, sw)
+    v, f = flexible_dual_grid_to_mesh(coords.to(DEVICE), dv.to(DEVICE), inter.to(DEVICE), sw.to(DEVICE),
+                                      aabb=[[-0.5] * 3, [0.5] * 3], grid_size=16)
+    assert torch.allclose(v.cpu(), rv, atol=1e-6)
+    assert torch.equal(f.cpu().long(), rf.long())
+
+
+def test_query_padding_is_exact():
+    import trellis2.modules.sparse.attention.full_attn as FA
+    torch.manual_seed(0)
+    q, k, v = torch.randn(1000, 4, 32), torch.randn(700, 4, 32), torch.randn(700, 4, 32)
+    ref = FA._varlen_sdpa(q.to(DEVICE), k.to(DEVICE), v.to(DEVICE), [1000], [700]).cpu()
+    FA.PAD_Q = 256
+    try:
+        out = FA._varlen_sdpa(q.to(DEVICE), k.to(DEVICE), v.to(DEVICE), [1000], [700]).cpu()
+    finally:
+        FA.PAD_Q = 0
+    assert torch.allclose(out, ref, atol=1e-5)
