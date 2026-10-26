@@ -5,3 +5,4 @@ results/raw/
 __pycache__/
 .venv/
 .venv/
+results/**/record_*.pt

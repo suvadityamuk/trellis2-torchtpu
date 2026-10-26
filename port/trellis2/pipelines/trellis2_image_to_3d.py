@@ -592,6 +592,8 @@ class Trellis2ImageTo3DPipeline(Pipeline):
             )
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        elif hasattr(torch, 'accelerator') and torch.accelerator.is_available():
+            torch.accelerator.empty_cache()
         out_mesh = self.decode_latent(shape_slat, tex_slat, res)
         if return_latent:
             return out_mesh, (shape_slat, tex_slat, res)

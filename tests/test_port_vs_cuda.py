@@ -6,6 +6,9 @@ import os, sys
 os.environ.setdefault('SPARSE_CONV_BACKEND', 'torch')
 os.environ.setdefault('SPARSE_ATTN_BACKEND', 'sdpa')
 os.environ.setdefault('ATTN_BACKEND', 'sdpa')
+# small chunks so the fixed-size chunked code paths (used for multi-million-voxel decodes) are exercised
+os.environ.setdefault('TRELLIS_ROW_CHUNK', '1000')
+os.environ.setdefault('TORCH_CONV_CHUNK', '1000')
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'port'))
 import pytest
 import torch

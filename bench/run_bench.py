@@ -28,6 +28,7 @@ def main():
     ap.add_argument('--image-dir', default=os.path.join(H.ROOT, 'third_party', 'TRELLIS.2', 'assets', 'example_image'))
     ap.add_argument('--num-images', type=int, default=8)
     ap.add_argument('--image-offset', type=int, default=1, help='image 0 is reserved for global warmup')
+    ap.add_argument('--images', default=None, help='comma-separated benchmark image indices (overrides --num-images)')
     ap.add_argument('--seeds', default='0')
     ap.add_argument('--repeats', type=int, default=3, help='runs per (image, seed); run 0 is first-seen')
     ap.add_argument('--no-warmup', action='store_true')
@@ -41,9 +42,13 @@ def main():
     seeds = [int(s) for s in args.seeds.split(',')]
     images = sorted(glob.glob(os.path.join(args.image_dir, '*')))
     warm_img, bench_imgs = images[0], images[args.image_offset:args.image_offset + args.num_images]
+    idx_list = list(range(len(bench_imgs)))
+    if args.images:
+        idx_list = [int(i) for i in args.images.split(',')]
+        bench_imgs = [images[args.image_offset + i] for i in idx_list]
 
     t0 = time.perf_counter()
-    pipe = H.load_pipeline(args.impl, args.device)
+    pipe = H.load_pipeline(args.impl, args.device, pipeline_type=args.pipeline_type)
     H.sync(args.device)
     load_s = time.perf_counter() - t0
     timer = H.StageTimer(args.device)
@@ -52,6 +57,7 @@ def main():
     info = H.env_info(args.device)
     info.update(vars(args))
     info['load_seconds'] = load_s
+    info['tier3_cache'] = os.environ.get('TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT')
     json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
     print(json.dumps(info, indent=2), flush=True)
 
@@ -69,11 +75,10 @@ def main():
             'num_vertices': int(m.vertices.shape[0]), 'num_faces': int(m.faces.shape[0]),
             'num_tex_voxels': int(m.coords.shape[0]),
             'peak_mem_gb': H.peak_mem_gb(args.device), 'wall_seconds': wall,
+            'ss_tokens': timer.meta.get('shape_flow_lr_tokens'), 'hr_tokens': timer.meta.get('shape_flow_hr_tokens'),
         }
         if record:
             rec = timer.record
-            stats['ss_tokens'] = int(rec['shape_flow_lr']['args'][0]['coords'].shape[0])
-            stats['hr_tokens'] = int(rec['shape_flow_hr']['args'][0]['coords'].shape[0])
             rec['final_mesh'] = H.to_cpu(m)
             rec['final_tex'] = {'coords': m.coords.cpu(), 'attrs': m.attrs.cpu()}
             name = os.path.splitext(os.path.basename(img_path))[0][:12]
@@ -88,7 +93,7 @@ def main():
         print(f"[warmup] total={st['total']:.2f}s", flush=True)
 
     with open(os.path.join(args.out, 'runs.jsonl'), 'a') as f:
-        for ii, img_path in enumerate(bench_imgs):
+        for ii, img_path in zip(idx_list, bench_imgs):
             for seed in seeds:
                 for r in range(args.repeats):
                     rec = (ii < args.record and seed == seeds[0] and r == 0)

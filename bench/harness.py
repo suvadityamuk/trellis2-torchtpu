@@ -62,7 +62,7 @@ def import_trellis(impl: str):
     return trellis2
 
 
-def load_pipeline(impl: str, device: str, model_id: str = 'microsoft/TRELLIS.2-4B'):
+def load_pipeline(impl: str, device: str, model_id: str = 'microsoft/TRELLIS.2-4B', pipeline_type: str = '1024_cascade'):
     trellis2 = import_trellis(impl)
     from trellis2.pipelines import Trellis2ImageTo3DPipeline
     check_strict_loading(trellis2)
@@ -71,6 +71,13 @@ def load_pipeline(impl: str, device: str, model_id: str = 'microsoft/TRELLIS.2-4
     if not device.startswith('cuda'):
         pipe.fill_holes = False        # cumesh hole filling is CUDA-only (not PyTorch)
     pipe.to(torch.device(device))
+    # Models the benchmarked path never touches stay on host on every platform (they don't affect
+    # timing; they only cost HBM): the 512 texture flow (unused by *_cascade) and BiRefNet (inputs
+    # already carry alpha, so preprocess_image skips background removal).
+    if pipeline_type != '512' and 'tex_slat_flow_model_512' in pipe.models:
+        pipe.models['tex_slat_flow_model_512'].cpu()
+    if pipe.rembg_model is not None:
+        pipe.rembg_model.cpu()
     # DINOv3 / rembg are moved by pipe.to() only when low_vram=False (set above).
     return pipe
 
@@ -178,6 +185,9 @@ def _wrap(timer: StageTimer, fn, name_fn, record_io: bool = False, record_rng: b
         rng = torch.get_rng_state() if (record_rng and timer.record is not None) else None
         with timer.span(name):
             out = fn(*args, **kwargs)
+        sparse_in = next((a for a in args if hasattr(a, 'coords')), None)
+        if sparse_in is not None:
+            timer.meta[f'{name}_tokens'] = int(sparse_in.coords.shape[0])
         if record_io and timer.record is not None:
             timer.record[name] = {
                 'args': to_cpu([a for a in args if not isinstance(a, torch.nn.Module)]),

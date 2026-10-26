@@ -2,6 +2,7 @@
 # Helper for the TPU VM.  Usage:
 #   scripts/tpu.sh sync              # push port/ tests/ bench/ to ~/bench on the VM
 #   scripts/tpu.sh run "<command>"   # run a command in ~/bench with the venv active
+#   scripts/tpu.sh kill              # stop benchmark/parity processes
 #   scripts/tpu.sh pull <remote> <local>
 set -euo pipefail
 TPU_NAME=${TPU_NAME:-trellis-v6e}
@@ -15,6 +16,8 @@ case "$1" in
       | ssh_ "mkdir -p ~/bench && cd ~/bench && tar xzf - 2>/dev/null; echo synced" ;;
   run)
     ssh_ "export PATH=\$HOME/.local/bin:\$PATH; source ~/venv/bin/activate; export HF_TOKEN=\$(cat ~/hf_token); export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libtcmalloc.so.4; cd ~/bench; $2" ;;
+  kill)  # separate call: a pattern in the same command line would match (and kill) the ssh shell itself
+    ssh_ "pkill -f '[r]un_bench.py|[p]arity.py'; echo killed" ;;
   pull)
     gcloud compute tpus tpu-vm scp --recurse "$TPU_NAME:$2" "$3" --zone="$ZONE" 2>/dev/null ;;
 esac

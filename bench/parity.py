@@ -40,6 +40,14 @@ def main():
     D = lambda x: H.from_cpu(x, dev, SparseTensor)  # noqa: E731
     images = {os.path.splitext(os.path.basename(p))[0][:12]: p for p in glob.glob(os.path.join(args.image_dir, '*'))}
 
+    import time
+    def timed(fn):
+        H.sync(args.device)
+        t0 = time.perf_counter()
+        out = fn()
+        H.sync(args.device)
+        return out, time.perf_counter() - t0
+
     results = {}
     for rec_path in sorted(glob.glob(os.path.join(args.records, 'record_*.pt'))):
         name = os.path.basename(rec_path)[len('record_'):-3]
@@ -50,46 +58,56 @@ def main():
         # DINOv3 conditioning from the same preprocessed image
         img = pipe.preprocess_image(Image.open(images[name.rsplit('_s', 1)[0]]))
         for res in (512, 1024):
-            out = pipe.get_cond([img], res)['cond'].cpu()
-            r[f'cond_{res}'] = MX.tensor_stats(out, rec[f'cond_{res}']['out']['cond'])
+            out, dt = timed(lambda: pipe.get_cond([img], res)['cond'])
+            out = out.cpu()
+            r[f'cond_{res}'] = {**MX.tensor_stats(out, rec[f'cond_{res}']['out']['cond']), 'seconds': dt}
 
         # Flow models: 12-step sampling with reference noise / cond
         for stage, (sampler_attr, model_key) in FLOW_MODELS.items():
             s = rec[stage]
             sampler = getattr(pipe, sampler_attr)
-            out = sampler.sample(pipe.models[model_key], D(s['args'][0]), **D(s['kwargs']), verbose=False).samples
+            x0, kw = D(s['args'][0]), D(s['kwargs'])
+            out, dt = timed(lambda: sampler.sample(pipe.models[model_key], x0, **kw, verbose=False).samples)
             ref = s['out']
             if isinstance(ref, dict) and ref.get('__sparse__'):
                 r[stage] = MX.sparse_feats_on_common(out.coords.cpu(), out.feats.float().cpu(), ref['coords'], ref['feats'].float())
             else:
                 r[stage] = MX.tensor_stats(out.float().cpu(), ref.float())
+            r[stage]['seconds'] = dt
 
         # Sparse-structure decoder: logits and resulting occupancy
         s = rec['ss_decode']
-        out = pipe.models['sparse_structure_decoder'](D(s['args'][0])).float().cpu()
+        x0 = D(s['args'][0])
+        out, dt = timed(lambda: pipe.models['sparse_structure_decoder'](x0))
+        out = out.float().cpu()
         r['ss_decode'] = MX.tensor_stats(out, s['out'].float())
         occ_o, occ_r = out > 0, s['out'].float() > 0
+        r['ss_decode']['seconds'] = dt
         r['ss_decode']['occupancy_iou'] = ((occ_o & occ_r).sum() / (occ_o | occ_r).sum()).item()
 
         # Cascade upsampling -> high-res coordinates
         s = rec['shape_upsample']
-        out = pipe.models['shape_slat_decoder'].upsample(D(s['args'][0]), **s['kwargs'])
-        r['shape_upsample'] = MX.coord_iou(out.cpu(), s['out'])
+        x0 = D(s['args'][0])
+        out, dt = timed(lambda: pipe.models['shape_slat_decoder'].upsample(x0, **s['kwargs']))
+        r['shape_upsample'] = {**MX.coord_iou(out.cpu(), s['out']), 'seconds': dt}
 
         # Shape decoder -> mesh (+ subdivision structure)
         s = rec['shape_decode']
         dec = pipe.models['shape_slat_decoder']
         dec.set_resolution(rec['final_res'] if 'final_res' in rec else 1024)
-        meshes, subs = dec(D(s['args'][0]), **s['kwargs'])
+        x0 = D(s['args'][0])
+        (meshes, subs), dt = timed(lambda: dec(x0, **s['kwargs']))
         ref_mesh, ref_subs = s['out'][0][0], s['out'][1]
         r['shape_decode'] = MX.mesh_distance(meshes[0].vertices.cpu().numpy(), meshes[0].faces.cpu().numpy(),
                                              ref_mesh['vertices'].numpy(), ref_mesh['faces'].numpy())
+        r['shape_decode']['seconds'] = dt
         r['shape_decode']['subs_iou'] = [MX.coord_iou(o.coords.cpu(), rr['coords'])['iou'] for o, rr in zip(subs, ref_subs)]
 
         # Texture decoder guided by the reference subdivision structure
         s = rec['tex_decode']
-        out = pipe.models['tex_slat_decoder'](D(s['args'][0]), **D(s['kwargs']))
-        r['tex_decode'] = MX.sparse_feats_on_common(out.coords.cpu(), out.feats.float().cpu(), s['out']['coords'], s['out']['feats'].float())
+        x0, kw = D(s['args'][0]), D(s['kwargs'])
+        out, dt = timed(lambda: pipe.models['tex_slat_decoder'](x0, **kw))
+        r['tex_decode'] = {**MX.sparse_feats_on_common(out.coords.cpu(), out.feats.float().cpu(), s['out']['coords'], s['out']['feats'].float()), 'seconds': dt}
 
         results[name] = r
         print(json.dumps(r, indent=1, default=float), flush=True)
@@ -99,4 +117,6 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import torch
+    with torch.inference_mode():
+        main()

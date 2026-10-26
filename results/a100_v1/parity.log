@@ -1,0 +1,44 @@
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+/opt/conda/lib/python3.11/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/opt/conda/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+== 0e4984a9b376_s0
+Traceback (most recent call last):
+  File "/work/bench/bench/parity.py", line 102, in <module>
+    main()
+  File "/work/bench/bench/parity.py", line 76, in main
+    out = pipe.models['shape_slat_decoder'].upsample(D(s['args'][0]), **s['kwargs'])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 520, in upsample
+    h, sub = block(h)
+             ^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 263, in forward
+    return self._forward(x, subdiv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 252, in _forward
+    h = self.conv2(h)
+        ^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/modules/sparse/conv/conv.py", line 19, in forward
+    return _backends[config.CONV].sparse_conv3d_forward(self, x)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/modules/sparse/conv/conv_torch.py", line 122, in sparse_conv3d_forward
+    nbr = build_neighbor_map(x.coords, (Kd, Kh, Kw), self.dilation)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/bench/port/trellis2/modules/sparse/conv/conv_torch.py", line 84, in build_neighbor_map
+    nbr = torch.where(found, order[pos], torch.full_like(pos, N))
+                                         ^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 434.00 MiB. GPU 0 has a total capacity of 79.25 GiB of which 324.94 MiB is free. Including non-PyTorch memory, this process has 78.92 GiB memory in use. Of the allocated memory 76.62 GiB is allocated by PyTorch, and 1.80 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
