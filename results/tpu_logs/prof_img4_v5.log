@@ -1,0 +1,56 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793027446.784420  329045 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793027447.798873  329045 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793027447.801519  329045 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+I0000 00:00:1793027451.114123  329045 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793027452.549690  329045 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+I0000 00:00:1793027453.190636  329354 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/tpu_cache
+I0000 00:00:1793027453.190662  329354 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1793027453.190668  329354 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1793027453.191529  329442 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1793027453.191646  329442 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/tpu_cache/757be53b24d75451
+[W1026 15:10:53.849739908 env_vars.h:405] Warning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (function operator())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+== run 0: total 187.98s  (input tokens 39569)
+  conv.neighbor_map         165.13s  calls=5
+    nt.build                145.65s  calls=6
+  mesh_extract               11.58s  calls=1
+  conv.gather_matmul          6.44s  calls=40
+    conv.rows(chunk)          6.33s  calls=40
+  c2s                         1.76s  calls=8
+  linear                      0.22s  calls=70
+  layernorm32                 0.21s  calls=40
+  other (unattributed)        2.64s
+== run 1: total 18.26s  (input tokens 39569)
+    nt.build                  6.18s  calls=5
+  conv.neighbor_map           5.98s  calls=4
+  conv.gather_matmul          4.83s  calls=40
+    conv.rows(chunk)          4.78s  calls=40
+  mesh_extract                3.87s  calls=1
+  c2s                         0.80s  calls=8
+  layernorm32                 0.15s  calls=40
+  linear                      0.14s  calls=70
+    conv N=  3542141 Ci= 128 Co= 128 torch.float16  calls=  5 total=   1.17s per=   233.1ms
+    conv N=   835001 Ci= 256 Co= 256 torch.float16  calls=  9 total=   0.94s per=   104.3ms
+    conv N= 14768895 Ci=  64 Co=  64 torch.float16  calls=  1 total=   0.91s per=   914.0ms
+    conv N=   181839 Ci= 512 Co= 512 torch.float16  calls= 17 total=   0.79s per=    46.5ms
+    conv N=  3542141 Ci= 128 Co= 512 torch.float16  calls=  1 total=   0.51s per=   505.1ms
+    conv N=   835001 Ci= 256 Co=1024 torch.float16  calls=  1 total=   0.23s per=   231.5ms
+    conv N=    39569 Ci=1024 Co=1024 torch.float16  calls=  4 total=   0.11s per=    28.3ms
+    conv N=   181839 Ci= 512 Co=2048 torch.float16  calls=  1 total=   0.10s per=   102.4ms
+    conv N=    39569 Ci=1024 Co=4096 torch.float16  calls=  1 total=   0.07s per=    68.5ms
+  other (unattributed)        2.50s
+I0000 00:00:1793027680.246336  329045 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793027680.246450  329045 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=21552
+num_cache_hits=20556 {95.3%}
+num_compilations=444
+peak_compilation_memory_bytes=unknown
+

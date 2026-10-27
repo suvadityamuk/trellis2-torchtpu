@@ -1,0 +1,255 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793002901.135898  118374 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793002902.144013  118374 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793002902.146688  118374 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1793002985.243086  118374 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793002986.727699  118374 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+/home/suvaditya/bench/bench/harness.py:255: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+{
+  "torch": "2.14.1+cpu",
+  "device": "tpu",
+  "python": "3.12.15",
+  "tpu": "_TpuDeviceProperties(name='TPU v6e', total_memory=34359738368, multi_processor_count=1)",
+  "torch_tpu": "unknown",
+  "ATTN_BACKEND": "sdpa",
+  "SPARSE_ATTN_BACKEND": "sdpa",
+  "SPARSE_CONV_BACKEND": "torch",
+  "TRELLIS_HALF_DTYPE": null,
+  "TORCH_TPU_DEFER_AND_FUSE": null,
+  "TORCH_CONV_ALGO": null,
+  "TRELLIS_MESH_BACKEND": null,
+  "impl": "port",
+  "pipeline_type": "1024_cascade",
+  "image_dir": "/home/suvaditya/bench/third_party/TRELLIS.2/assets/example_image",
+  "num_images": 1,
+  "image_offset": 1,
+  "seeds": "0",
+  "repeats": 2,
+  "no_warmup": false,
+  "record": 1,
+  "out": "results/tpu_smoke",
+  "load_seconds": 94.17704204999973
+}
+[warmup] 0a34fae7ba57cb8870df5325b9c30ea474def1b0913c19c596655b85a79fdee4.webp
+I0000 00:00:1793002996.382355  118787 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: 
+I0000 00:00:1793002996.382392  118787 tier2_compilation_cache.cc:80] Tier-2 compilation cache is disabled for world size 1.
+I0000 00:00:1793002996.382397  118787 tier3_compilation_cache.cc:50] Backup compilation for tier-3 cache read is disabled as tier-3 cache is disabled.
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:00<00:01,  7.25it/s]Sampling sparse structure:  17%|█▋        | 2/12 [00:00<00:01,  6.46it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:00<00:01,  6.95it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:01,  7.22it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:00<00:00,  7.32it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:00<00:00,  7.40it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:00<00:00,  7.45it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:01<00:00,  7.50it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:01<00:00,  7.53it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:01<00:00,  7.55it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  9.87it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  8.05it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:04,  2.34it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:02,  3.59it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  4.56it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  5.26it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:01<00:01,  5.80it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:00,  6.15it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  6.43it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  6.64it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  6.53it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  8.32it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:01<00:00,  6.42it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:04,  2.20it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:03,  3.18it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:02,  3.94it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:01<00:01,  4.51it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:01<00:01,  4.93it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.22it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.41it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.55it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.66it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:02<00:00,  7.48it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:02<00:00,  5.63it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  17%|█▋        | 2/12 [00:00<00:00, 11.64it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 11.61it/s]Sampling texture SLat:  50%|█████     | 6/12 [00:00<00:00, 11.61it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 11.68it/s]Sampling texture SLat:  83%|████████▎ | 10/12 [00:00<00:00, 11.73it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.76it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.71it/s]
+[warmup] total=922.44s
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:00<00:01,  6.77it/s]Sampling sparse structure:  17%|█▋        | 2/12 [00:00<00:01,  6.76it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:00<00:01,  6.75it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:01,  6.76it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:00<00:01,  6.77it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:00<00:00,  6.77it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:01<00:00,  6.77it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:01<00:00,  6.78it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:01<00:00,  6.80it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:01<00:00,  6.99it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  9.46it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  7.56it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:04,  2.30it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:02,  3.49it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:02,  4.26it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  4.72it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:01<00:01,  5.06it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.30it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.50it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.69it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.76it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  7.60it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:02<00:00,  5.81it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:05,  2.14it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:03,  3.23it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:02,  4.07it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:01<00:01,  4.60it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:01<00:01,  4.96it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.22it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.59it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.97it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  6.27it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  8.45it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:02<00:00,  5.97it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  17%|█▋        | 2/12 [00:00<00:00, 13.63it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 13.52it/s]Sampling texture SLat:  50%|█████     | 6/12 [00:00<00:00, 13.64it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 13.73it/s]Sampling texture SLat:  83%|████████▎ | 10/12 [00:00<00:00, 13.79it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 13.84it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 13.75it/s]
+E0000 00:00:1793004795.541857  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.541919  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547694  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547736  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547755  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547760  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547766  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004795.547771  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322066  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322125  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322149  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322170  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322175  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322186  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322192  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322198  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322204  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322214  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322223  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.322232  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.372193  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.372250  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.372258  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1793004826.372272  118788 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+Traceback (most recent call last):
+  File "/home/suvaditya/bench/bench/run_bench.py", line 105, in <module>
+    main()
+  File "/home/suvaditya/bench/bench/run_bench.py", line 95, in main
+    stages, stats = run_once(img_path, seed, record=rec)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/run_bench.py", line 64, in run_once
+    meshes = pipe.run(img, seed=seed, preprocess_image=False, pipeline_type=args.pipeline_type)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 595, in run
+    out_mesh = self.decode_latent(shape_slat, tex_slat, res)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 471, in decode_latent
+    meshes, subs = self.decode_shape_slat(shape_slat, resolution)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 386, in decode_shape_slat
+    ret = self.models['shape_slat_decoder'](slat, return_subs=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 187, in wrapped
+    out = fn(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/models/sc_vaes/fdg_vae.py", line 103, in forward
+    mesh = [Mesh(*flexible_dual_grid_to_mesh(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 187, in wrapped
+    out = fn(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/utils/fdg_mesh.py", line 93, in flexible_dual_grid_to_mesh
+    quad_indices = idx.index_select(0, valid.nonzero()[:, 0]).int()                        # (L, 4)
+                                       ^^^^^^^^^^^^^^^
+RuntimeError: nonzero(): the TPU ran out of memory while awaiting the materialization of value int64[]:
+failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 18.01G at the bottom of memory. That was not possible. There are 13.79G free, 1.11G reserved, and 14.91G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+I0000 00:00:1793004832.781771  118374 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793004832.781828  118374 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=488158
+num_cache_hits=484512 {99.2%}
+num_compilations=3646
+peak_compilation_memory_bytes=unknown
+

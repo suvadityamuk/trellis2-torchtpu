@@ -1,0 +1,58 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793026490.519276  307207 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793026491.533097  307207 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793026491.535792  307207 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+I0000 00:00:1793026494.881864  307207 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793026496.317874  307207 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+I0000 00:00:1793026496.983789  307466 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/tpu_cache
+I0000 00:00:1793026496.983821  307466 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1793026496.983827  307466 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1793026496.984662  307554 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1793026496.984781  307554 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/tpu_cache/757be53b24d75451
+[W1026 14:54:56.643079485 env_vars.h:405] Warning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (function operator())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+== run 0: total 63.90s  (input tokens 39569)
+  conv.gather_matmul         45.85s  calls=40
+    conv.rows(chunk)         45.68s  calls=72
+    nt.build                  8.01s  calls=6
+  conv.neighbor_map           6.80s  calls=5
+  mesh_extract                6.14s  calls=1
+    nt.lookup                 2.35s  calls=147
+  c2s                         2.03s  calls=8
+  linear                      0.21s  calls=70
+  layernorm32                 0.21s  calls=40
+  other (unattributed)        2.66s
+== run 1: total 56.39s  (input tokens 39569)
+  conv.gather_matmul         41.77s  calls=40
+    conv.rows(chunk)         41.67s  calls=72
+    nt.build                  7.23s  calls=5
+  conv.neighbor_map           5.86s  calls=4
+  mesh_extract                4.89s  calls=1
+    nt.lookup                 2.23s  calls=120
+  c2s                         1.08s  calls=8
+  layernorm32                 0.15s  calls=40
+  linear                      0.14s  calls=70
+    conv N= 14768895 Ci=  64 Co=  64 torch.float16  calls=  1 total=  26.06s per= 26059.4ms
+    conv N=  3542141 Ci= 128 Co= 128 torch.float16  calls=  5 total=  11.00s per=  2200.5ms
+    conv N=  3542141 Ci= 128 Co= 512 torch.float16  calls=  1 total=   2.45s per=  2447.9ms
+    conv N=   835001 Ci= 256 Co= 256 torch.float16  calls=  9 total=   0.94s per=   104.3ms
+    conv N=   181839 Ci= 512 Co= 512 torch.float16  calls= 17 total=   0.79s per=    46.5ms
+    conv N=   835001 Ci= 256 Co=1024 torch.float16  calls=  1 total=   0.22s per=   223.8ms
+    conv N=    39569 Ci=1024 Co=1024 torch.float16  calls=  4 total=   0.14s per=    34.1ms
+    conv N=   181839 Ci= 512 Co=2048 torch.float16  calls=  1 total=   0.10s per=   102.2ms
+    conv N=    39569 Ci=1024 Co=4096 torch.float16  calls=  1 total=   0.07s per=    68.9ms
+  other (unattributed)        2.50s
+I0000 00:00:1793026619.284730  307207 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793026619.284854  307207 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=34072
+num_cache_hits=32110 {94.2%}
+num_compilations=608
+peak_compilation_memory_bytes=unknown
+

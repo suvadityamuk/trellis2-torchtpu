@@ -1,0 +1,60 @@
+== loop
+  based on TorchTPU binary version 5 and PjRt version:
+== run 0: total 12.62s  (input tokens 11229)
+  conv.neighbor_map           6.14s  calls=5
+  conv.gather_matmul          3.81s  calls=40
+  mesh_extract                1.13s  calls=1
+  c2s                         0.56s  calls=8
+  linear                      0.10s  calls=70
+  layernorm32                 0.09s  calls=40
+  other (unattributed)        0.80s
+== run 1: total 5.71s  (input tokens 11229)
+  conv.gather_matmul          2.82s  calls=40
+  conv.neighbor_map           1.18s  calls=4
+  mesh_extract                0.73s  calls=1
+  c2s                         0.17s  calls=8
+  layernorm32                 0.05s  calls=40
+  linear                      0.04s  calls=70
+  other (unattributed)        0.70s
+== lookup breakdown, N=4087159
+    build                                225.93 ms
+    bricks=46867 local_entries=23996416 slot_entries=1807014
+    coords -> columns                      0.35 ms
+    inside mask                            1.21 ms
+    brick key                              1.15 ms
+    slot gather                          166.12 ms
+    local key                              0.97 ms
+    local gather                          12.65 ms
+    full lookup_cols                     182.08 ms
+    sorted-idx local gather               19.08 ms
+    feats gather [N,64] bf16               8.70 ms
+== im2col
+  based on TorchTPU binary version 5 and PjRt version:
+== run 0: total 679.51s  (input tokens 11229)
+  conv.neighbor_map         625.20s  calls=5
+  mesh_extract               46.16s  calls=1
+  conv.gather_matmul          6.54s  calls=40
+  c2s                         0.58s  calls=8
+  linear                      0.10s  calls=70
+  layernorm32                 0.10s  calls=40
+  other (unattributed)        0.82s
+== run 1: total 6.06s  (input tokens 11229)
+  conv.gather_matmul          2.78s  calls=40
+  conv.neighbor_map           1.43s  calls=4
+  mesh_extract                0.82s  calls=1
+  c2s                         0.20s  calls=8
+  layernorm32                 0.05s  calls=40
+  linear                      0.05s  calls=70
+  other (unattributed)        0.72s
+== lookup breakdown, N=4086965
+    build                                223.98 ms
+    bricks=46866 local_entries=23995904 slot_entries=1807014
+    coords -> columns                      0.49 ms
+    inside mask                            1.26 ms
+    brick key                              1.17 ms
+    slot gather                          164.05 ms
+    local key                              1.01 ms
+    local gather                          12.69 ms
+    full lookup_cols                     180.15 ms
+    sorted-idx local gather               19.12 ms
+    feats gather [N,64] bf16               8.72 ms

@@ -1,0 +1,49 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793024949.082862  280895 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793024950.094705  280895 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793024950.097313  280895 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+I0000 00:00:1793024953.419165  280895 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793024954.860324  280895 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+I0000 00:00:1793024955.540966  281205 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/tpu_cache
+I0000 00:00:1793024955.541018  281205 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1793024955.541024  281205 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1793024955.541849  281293 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1793024955.541976  281293 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/tpu_cache/757be53b24d75451
+[W1026 14:29:15.530672847 env_vars.h:405] Warning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (function operator())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+== run 0: total 481.94s  (input tokens 39569)
+  conv.neighbor_map         146.15s  calls=5
+    nt.build                143.11s  calls=6
+  conv.gather_matmul        119.32s  calls=40
+    conv.rows(chunk)        116.42s  calls=72
+  c2s                        83.08s  calls=8
+  mesh_extract               61.07s  calls=1
+  linear                      4.05s  calls=70
+    nt.lookup                 4.04s  calls=147
+  layernorm32                 1.74s  calls=40
+  other (unattributed)       66.55s
+== run 1: total 56.40s  (input tokens 39569)
+  conv.gather_matmul         41.75s  calls=40
+    conv.rows(chunk)         41.65s  calls=72
+    nt.build                  7.26s  calls=5
+  conv.neighbor_map           5.87s  calls=4
+  mesh_extract                4.92s  calls=1
+    nt.lookup                 2.23s  calls=120
+  c2s                         1.08s  calls=8
+  layernorm32                 0.15s  calls=40
+  linear                      0.14s  calls=70
+  other (unattributed)        2.50s
+I0000 00:00:1793025496.298327  280895 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793025496.298570  280895 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=34072
+num_cache_hits=32110 {94.2%}
+num_compilations=1897
+peak_compilation_memory_bytes=unknown
+

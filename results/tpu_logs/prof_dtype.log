@@ -1,0 +1,14 @@
+== bfloat16
+== run 1: total 55.70s  (input tokens 39569)
+  conv.gather_matmul         41.53s  calls=40
+    conv.rows(chunk)         41.44s  calls=72
+    nt.build                  7.07s  calls=5
+  conv.neighbor_map           5.51s  calls=4
+  mesh_extract                4.84s  calls=1
+    nt.lookup                 1.98s  calls=120
+  c2s                         1.06s  calls=8
+  layernorm32                 0.15s  calls=40
+  linear                      0.11s  calls=70
+  other (unattributed)        2.50s
+I0000 00:00:1793026080.531636  290588 compilation_cache.cc:356] Compilation cache evicted.
+== float32

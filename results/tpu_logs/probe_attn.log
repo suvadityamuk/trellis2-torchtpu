@@ -1,0 +1,39 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793018210.179300  227258 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793018211.168885  227258 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793018211.171550  227258 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+I0000 00:00:1793018211.176239  227258 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793018212.672777  227258 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+I0000 00:00:1793018212.688988  227475 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: 
+I0000 00:00:1793018212.689008  227475 tier2_compilation_cache.cc:80] Tier-2 compilation cache is disabled for world size 1.
+I0000 00:00:1793018212.689011  227475 tier3_compilation_cache.cc:50] Backup compilation for tier-3 cache read is disabled as tier-3 cache is disabled.
+sdpa self T=47692                                            65.1 ms    214.7 TFLOP/s
+sdpa cross T=47692 x 4101                                    10.1 ms    119.5 TFLOP/s
+linear qkv T=47692                                            2.9 ms    231.1 TFLOP/s
+sdpa self T=49152                                            50.3 ms    295.3 TFLOP/s
+sdpa cross T=49152 x 4101                                     5.4 ms    229.0 TFLOP/s
+/home/suvaditya/bench/bench/probe_attn.py:18: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> splash_sdpa is experimental and subject to change: splash_sdpa is experimental and subject to change.
+  bench(f'splash self T={T} block={blk}', lambda: torch.tpu.ops.splash_sdpa(q, k, v, scale=128 ** -0.5, is_causal=False, block_q=blk, block_kv=blk), fl)
+splash self T=49152 block=512                                86.3 ms    172.1 TFLOP/s
+splash self T=49152 block=1024                               57.9 ms    256.2 TFLOP/s
+splash self T=49152 block=2048                               51.3 ms    289.4 TFLOP/s
+linear qkv T=49152                                            3.0 ms    228.3 TFLOP/s
+sdpa self T=20936                                            13.1 ms    205.7 TFLOP/s
+sdpa cross T=20936 x 4101                                     3.2 ms    162.9 TFLOP/s
+linear qkv T=20936                                            1.5 ms    202.4 TFLOP/s
+sdpa self T=20480                                             8.6 ms    299.9 TFLOP/s
+sdpa cross T=20480 x 4101                                     2.4 ms    211.6 TFLOP/s
+splash self T=20480 block=512                                15.7 ms    163.8 TFLOP/s
+splash self T=20480 block=1024                               10.6 ms    242.5 TFLOP/s
+splash self T=20480 block=2048                                9.5 ms    271.5 TFLOP/s
+linear qkv T=20480                                            1.5 ms    198.5 TFLOP/s
+I0000 00:00:1793018260.495703  227258 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793018260.495754  227258 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=284
+num_cache_hits=239 {84.1%}
+num_compilations=45
+peak_compilation_memory_bytes=unknown
+

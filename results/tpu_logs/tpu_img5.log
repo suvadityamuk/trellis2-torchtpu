@@ -1,0 +1,72 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793007527.486236  152797 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793007528.503069  152797 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793007528.505748  152797 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1793007611.551804  152797 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793007613.041318  152797 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+/home/suvaditya/bench/bench/harness.py:258: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+{
+  "torch": "2.14.1+cpu",
+  "device": "tpu",
+  "python": "3.12.15",
+  "tpu": "_TpuDeviceProperties(name='TPU v6e', total_memory=34359738368, multi_processor_count=1)",
+  "torch_tpu": "unknown",
+  "ATTN_BACKEND": "sdpa",
+  "SPARSE_ATTN_BACKEND": "sdpa",
+  "SPARSE_CONV_BACKEND": "torch",
+  "TRELLIS_HALF_DTYPE": null,
+  "TORCH_TPU_DEFER_AND_FUSE": null,
+  "TORCH_CONV_ALGO": null,
+  "TRELLIS_MESH_BACKEND": null,
+  "impl": "port",
+  "pipeline_type": "1024_cascade",
+  "image_dir": "/home/suvaditya/bench/third_party/TRELLIS.2/assets/example_image",
+  "num_images": 8,
+  "image_offset": 1,
+  "images": "5",
+  "seeds": "0",
+  "repeats": 2,
+  "no_warmup": true,
+  "record": 0,
+  "out": "results/tpu_img5",
+  "load_seconds": 95.2020097149998,
+  "tier3_cache": "/home/suvaditya/tpu_cache"
+}
+I0000 00:00:1793007623.779878  153271 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/tpu_cache
+I0000 00:00:1793007623.779909  153271 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1793007623.779914  153271 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1793007623.780761  153359 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1793007623.780891  153359 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/tpu_cache/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:00<00:01,  7.41it/s]Sampling sparse structure:  17%|█▋        | 2/12 [00:00<00:01,  7.21it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:00<00:01,  7.72it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:00,  8.34it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:00<00:00,  8.57it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:00<00:00,  8.67it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:00<00:00,  8.82it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:00<00:00,  8.92it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:01<00:00,  8.98it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:01<00:00,  9.02it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00, 11.81it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  9.43it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:02,  4.83it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:01,  5.24it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  5.37it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  5.46it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:00<00:01,  5.52it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.70it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.94it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  6.09it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  6.20it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  8.23it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:01<00:00,  6.73it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:02,  4.42it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:01,  5.14it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  5.49it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  5.85it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:00<00:01,  6.12it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.89it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.81it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.76it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.76it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  7.74it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:01<00:00,  6.63it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  17%|█▋        | 2/12 [00:00<00:00, 13.03it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 13.31it/s]Sampling texture SLat:  50%|█████     | 6/12 [00:00<00:00, 12.33it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 11.92it/s]Sampling texture SLat:  83%|████████▎ | 10/12 [00:00<00:00, 11.75it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.61it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.94it/s]
+[5:0:0] total=2650.24s cond_512=0.18 cond_1024=0.20 ss_flow=4.72 ss_decode=0.23 shape_flow_lr=8.70 shape_upsample=82.65 shape_flow_hr=77.32 tex_flow=44.06 mesh_extract=128.09 shape_decode=1310.62 tex_decode=1117.94
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:00<00:01,  8.59it/s]Sampling sparse structure:  17%|█▋        | 2/12 [00:00<00:01,  8.65it/s]Sampling sparse structure:  25%|██▌       | 3/12 [00:00<00:01,  8.69it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:00,  8.70it/s]Sampling sparse structure:  42%|████▏     | 5/12 [00:00<00:00,  8.72it/s]Sampling sparse structure:  50%|█████     | 6/12 [00:00<00:00,  8.72it/s]Sampling sparse structure:  58%|█████▊    | 7/12 [00:00<00:00,  8.72it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:00<00:00,  8.73it/s]Sampling sparse structure:  75%|███████▌  | 9/12 [00:01<00:00,  8.66it/s]Sampling sparse structure:  83%|████████▎ | 10/12 [00:01<00:00,  8.27it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00, 10.49it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:01<00:00,  9.22it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:01,  5.67it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:01,  5.79it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  5.84it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  5.85it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:00<00:01,  5.86it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.87it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.87it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.87it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.87it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  7.68it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:01<00:00,  6.69it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:02,  5.33it/s]Sampling shape SLat:  17%|█▋        | 2/12 [00:00<00:01,  5.60it/s]Sampling shape SLat:  25%|██▌       | 3/12 [00:00<00:01,  5.69it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:01,  5.74it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:00<00:01,  5.75it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:01,  5.76it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:01<00:00,  5.78it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:01<00:00,  5.79it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00,  5.80it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  7.61it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:01<00:00,  6.59it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  17%|█▋        | 2/12 [00:00<00:00, 10.87it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 11.01it/s]Sampling texture SLat:  50%|█████     | 6/12 [00:00<00:00, 11.03it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 11.09it/s]Sampling texture SLat:  83%|████████▎ | 10/12 [00:00<00:00, 11.06it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.11it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:01<00:00, 11.07it/s]
+[5:0:1] total=2457.28s cond_512=0.09 cond_1024=0.13 ss_flow=4.75 ss_decode=0.02 shape_flow_lr=8.45 shape_upsample=73.44 shape_flow_hr=77.09 tex_flow=44.07 mesh_extract=7.99 shape_decode=1128.68 tex_decode=1117.94
+I0000 00:00:1793012735.174832  152797 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793012735.175008  152797 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=496216
+num_cache_hits=493623 {99.4%}
+num_compilations=1538
+peak_compilation_memory_bytes=unknown
+

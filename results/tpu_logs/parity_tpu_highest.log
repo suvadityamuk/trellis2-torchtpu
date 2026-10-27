@@ -1,0 +1,245 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793044800.829533  457757 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1793044801.845798  457757 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1793044801.848501  457757 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1793044885.022941  457757 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1793044886.525341  457757 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+== 0e4984a9b376_s0
+I0000 00:00:1793044901.563283  458300 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/tpu_cache_v1
+I0000 00:00:1793044901.563322  458300 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1793044901.563328  458300 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1793044901.564778  458388 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1793044901.564902  458388 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/tpu_cache_v1/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/conv.py:560: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+  return F.conv2d(
+{
+ "cond_512": {
+  "rel_l2": 0.0001887423997030011,
+  "max_abs": 0.016941547393798828,
+  "mean_abs": 0.00011917045685219193,
+  "cosine": 0.9999999821881053,
+  "seconds": 3.529749218003417
+ },
+ "cond_1024": {
+  "rel_l2": 0.0001419789928051446,
+  "max_abs": 0.006438255310058594,
+  "mean_abs": 9.575067501221662e-05,
+  "cosine": 0.999999989920862,
+  "seconds": 13.249043673000415
+ },
+ "ss_flow": {
+  "rel_l2": 0.04203008093977862,
+  "max_abs": 0.9550498127937317,
+  "mean_abs": 0.020077547501642812,
+  "cosine": 0.9991452662683696,
+  "seconds": 8.267183965996082
+ },
+ "shape_flow_lr": {
+  "iou": 1.0,
+  "n_out": 4253,
+  "n_ref": 4253,
+  "rel_l2": 0.12799298485471297,
+  "max_abs": 2.5900951623916626,
+  "mean_abs": 0.07702797529941462,
+  "cosine": 0.9918202797418905,
+  "seconds": 9.995929035998415
+ },
+ "shape_flow_hr": {
+  "iou": 1.0,
+  "n_out": 20936,
+  "n_ref": 20936,
+  "rel_l2": 0.1624430415822925,
+  "max_abs": 3.9990406036376953,
+  "mean_abs": 0.08457232464745022,
+  "cosine": 0.986804538886858,
+  "seconds": 29.326356027995644
+ },
+ "tex_flow": {
+  "iou": 1.0,
+  "n_out": 20936,
+  "n_ref": 20936,
+  "rel_l2": 0.016937801464992734,
+  "max_abs": 0.16852211952209473,
+  "mean_abs": 0.008359130791814435,
+  "cosine": 0.9998705269504906,
+  "seconds": 14.967738083003496
+ },
+ "ss_decode": {
+  "rel_l2": 0.00021280699397668393,
+  "max_abs": 0.4176262617111206,
+  "mean_abs": 0.022035499119652968,
+  "cosine": 0.9999999775327209,
+  "seconds": 13.680738743001712,
+  "occupancy_iou": 0.9999054074287415
+ },
+ "shape_upsample": {
+  "iou": 0.9961078026482914,
+  "n_out": 2099750,
+  "n_ref": 2099454,
+  "seconds": 225.50773953300086
+ },
+ "shape_decode": {
+  "vertex_nn_mean_vox": 0.008203798367184274,
+  "vertex_nn_p99_vox": 0.21217473206361448,
+  "vertex_exact_frac": 0.5278475,
+  "chamfer_l1": 0.00033633141780750093,
+  "self_chamfer_l1": 0.0003348054947055016,
+  "hausdorff_95": 0.000562034819261169,
+  "n_vertices": [
+   9040402,
+   9039331
+  ],
+  "n_faces": [
+   18651758,
+   18646810
+  ],
+  "fscore@0.001": 0.9997349993748342,
+  "fscore@0.002": 0.99999749999375,
+  "fscore@0.005": 1.0,
+  "seconds": 342.6964152810033,
+  "subs_iou": [
+   1.0,
+   0.9999793674046258,
+   0.9999601176971072,
+   0.999231156698668
+  ]
+ },
+ "tex_decode": {
+  "iou": 1.0,
+  "n_out": 9039331,
+  "n_ref": 9039331,
+  "rel_l2": 0.0006299030853224856,
+  "max_abs": 0.005371659994125366,
+  "mean_abs": 0.0003564363502211011,
+  "cosine": 0.9999998016317532,
+  "seconds": 11.57131736700103
+ }
+}
+== 0f168a4b1b6e_s0
+{
+ "cond_512": {
+  "rel_l2": 0.0001754859536701626,
+  "max_abs": 0.007140159606933594,
+  "mean_abs": 0.00012047701242644031,
+  "cosine": 0.9999999846022842,
+  "seconds": 0.11404776000563288
+ },
+ "cond_1024": {
+  "rel_l2": 0.00018248746871325216,
+  "max_abs": 0.010909438133239746,
+  "mean_abs": 0.00012107683655792276,
+  "cosine": 0.9999999833490572,
+  "seconds": 0.20168780999665614
+ },
+ "ss_flow": {
+  "rel_l2": 0.12696016851367,
+  "max_abs": 1.847220540046692,
+  "mean_abs": 0.02705861405983967,
+  "cosine": 0.9919444120462844,
+  "seconds": 5.057891379001376
+ },
+ "shape_flow_lr": {
+  "iou": 1.0,
+  "n_out": 3842,
+  "n_ref": 3842,
+  "rel_l2": 0.09560712272108207,
+  "max_abs": 1.8287330269813538,
+  "mean_abs": 0.049186388011114454,
+  "cosine": 0.9954339851421145,
+  "seconds": 9.85928520699963
+ },
+ "shape_flow_hr": {
+  "iou": 1.0,
+  "n_out": 18345,
+  "n_ref": 18345,
+  "rel_l2": 0.14566565936417084,
+  "max_abs": 3.4917929768562317,
+  "mean_abs": 0.06829200294436985,
+  "cosine": 0.9893747307161681,
+  "seconds": 26.422705101998872
+ },
+ "tex_flow": {
+  "iou": 1.0,
+  "n_out": 18345,
+  "n_ref": 18345,
+  "rel_l2": 0.021423677634780338,
+  "max_abs": 0.18992924690246582,
+  "mean_abs": 0.012907124226570832,
+  "cosine": 0.9997710196780446,
+  "seconds": 12.623449995997362
+ },
+ "ss_decode": {
+  "rel_l2": 0.00017983972492439931,
+  "max_abs": 0.31841278076171875,
+  "mean_abs": 0.019915194667504466,
+  "cosine": 0.9999999839586282,
+  "seconds": 0.033677170002192724,
+  "occupancy_iou": 0.9999488592147827
+ },
+ "shape_upsample": {
+  "iou": 0.9987425492687991,
+  "n_out": 1563297,
+  "n_ref": 1563288,
+  "seconds": 202.15459663599904
+ },
+ "shape_decode": {
+  "vertex_nn_mean_vox": 0.0016348268601088102,
+  "vertex_nn_p99_vox": 0.015878692093129712,
+  "vertex_exact_frac": 0.829295,
+  "chamfer_l1": 0.0003594714856856055,
+  "self_chamfer_l1": 0.0003593899493843383,
+  "hausdorff_95": 0.0005889221182697489,
+  "n_vertices": [
+   6446027,
+   6445986
+  ],
+  "n_faces": [
+   13017890,
+   13017768
+  ],
+  "fscore@0.001": 0.9999724999937498,
+  "fscore@0.002": 1.0,
+  "fscore@0.005": 1.0,
+  "seconds": 355.9408675220038,
+  "subs_iou": [
+   1.0,
+   0.9999881628787879,
+   0.9999918607427344,
+   0.9998021990808075
+  ]
+ },
+ "tex_decode": {
+  "iou": 1.0,
+  "n_out": 6445986,
+  "n_ref": 6445986,
+  "rel_l2": 0.0008162107178784995,
+  "max_abs": 0.00761132687330246,
+  "mean_abs": 0.00038634030201917556,
+  "cosine": 0.9999996675251541,
+  "seconds": 10.840314385000966
+ }
+}
+/home/suvaditya/bench/bench/harness.py:296: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+I0000 00:00:1793046664.091532  457757 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1793046664.091693  457757 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=505206
+num_cache_hits=502055 {99.3%}
+num_compilations=2579
+peak_compilation_memory_bytes=unknown
+
