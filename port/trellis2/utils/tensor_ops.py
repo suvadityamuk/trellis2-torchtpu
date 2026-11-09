@@ -1,6 +1,7 @@
 """Device-portable replacements for ops missing on some PyTorch backends (e.g. TorchTPU 0.2.0)."""
 import os
 import torch
+from . import bucketing as BK
 
 
 def unique_rows(coords: torch.Tensor) -> torch.Tensor:
@@ -159,6 +160,9 @@ class NeighborTable:
         bx, by, bz = (x >> S) + 1, (y >> S) + 1, (z >> S) + 1           # +1: room for the -1 neighbor brick
         nb = int(b.max()) + 1
         self.g = [nb, int(bx.max()) + 2, int(by.max()) + 2, int(bz.max()) + 2]
+        if BK.ENABLED:
+            # static grid per decoder level: size from power-of-two extents, not data maxima
+            self.g = [nb] + [((BK.pow2(int(c.max()) + 1) - 1) >> S) + 3 for c in (x, y, z)]
         assert self.g[0] * self.g[1] * self.g[2] * self.g[3] < 2**31
         key = lambda b_, x_, y_, z_: ((b_ * self.g[1] + x_) * self.g[2] + y_) * self.g[3] + z_
         bkey = key(b, bx, by, bz)
@@ -175,11 +179,18 @@ class NeighborTable:
         self.s = torch.empty_like(s_sorted)
         self.s.index_copy_(0, order.long(), s_sorted)                           # back to voxel order
         first = new.nonzero()[:, 0]                                             # run starts (unique, sorted)
-        brick_keys = sk.index_select(0, first)                                  # [num_bricks], sorted unique
+        nb_real = first.shape[0]
+        if BK.ENABLED:
+            # bucket the brick count: padded entries repeat the last real brick (identical slot values,
+            # zero deltas) and scatter their deltas into an extra, discarded column N
+            first, _ = BK.pad_index(first, N)
+            self.num_bricks = BK.bucket(nb_real)
+        brick_keys = sk.index_select(0, first.clamp(max=N - 1))                 # [bricks], sorted
         # dense brick-key -> slot table; unoccupied bricks map to a junk slot (never read)
         junk = self.num_bricks
         slot = torch.full((self.g[0] * self.g[1] * self.g[2] * self.g[3],), junk, dtype=torch.int32, device=dev)
-        slot.index_copy_(0, brick_keys.long(), torch.arange(self.num_bricks, dtype=torch.int32, device=dev))
+        slot_vals = torch.arange(first.shape[0], dtype=torch.int32, device=dev).clamp(max=nb_real - 1)
+        slot.index_copy_(0, brick_keys.long(), slot_vals)
 
         vol = Hh ** 3
         # Layout: [occupied bricks | junk brick] * vol (the junk brick absorbs nothing and is never read).
@@ -203,13 +214,18 @@ class NeighborTable:
             ry = lys.unsqueeze(0) - B * e[:, 1:2] + 1
             rz = lzs.unsqueeze(0) - B * e[:, 2:3] + 1
             # expand per-brick slot -> per-voxel (brick-sorted order): scatter deltas at run starts, cumsum
-            ts = torch.cumsum(torch.zeros(9, N, dtype=torch.int32, device=dev).index_copy(1, first, d_all[sl * 9:(sl + 1) * 9]), 1, dtype=torch.int32)
+            ts = torch.cumsum(torch.zeros(9, N + 1, dtype=torch.int32, device=dev).index_copy(1, first, d_all[sl * 9:(sl + 1) * 9]), 1, dtype=torch.int32)[:, :N]
             m = (rx >= 0) & (rx < Hh) & (ry >= 0) & (ry < Hh) & (rz >= 0) & (rz < Hh)
             positions.append((ts * vol + (rx * Hh + ry) * Hh + rz).reshape(-1))
             masks.append(m.reshape(-1))
         keep = torch.cat(masks).nonzero()[:, 0]
+        pos_all = torch.cat(positions)
+        if BK.ENABLED:
+            # bucket the insertion count: padded entries write into the junk brick (never read)
+            pos_all = torch.cat([pos_all, pos_all.new_full((1,), self.num_bricks * vol)])
+            keep, _ = BK.pad_index(keep, pos_all.shape[0] - 1)
         rows_sorted = order.index_select(0, (keep % N).int()) if N else order
-        self.table.index_copy_(0, torch.cat(positions).index_select(0, keep).long(), rows_sorted)
+        self.table.index_copy_(0, pos_all.index_select(0, keep).long(), rows_sorted)
         # the junk brick may have received writes; it is never read (lookups use each voxel's own brick)
 
     def lookup_many(self, offsets) -> torch.Tensor:

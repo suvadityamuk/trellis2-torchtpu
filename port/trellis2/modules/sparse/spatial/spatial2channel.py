@@ -2,6 +2,7 @@ from typing import *
 import torch
 import torch.nn as nn
 from ....utils.tensor_ops import chunked_index_select
+from ....utils import bucketing as BK
 from .. import SparseTensor
 
 
@@ -77,7 +78,14 @@ class SparseChannel2Spatial(nn.Module):
                 # Upstream: subidx = sub.nonzero()[:, -1] and parent rows via repeat_interleave(N_leaf).
                 # A 1-D nonzero over the flattened mask yields the same (row-major) order and gives
                 # parent/child directly; repeat_interleave and 2-D nonzero are very slow on TPU.
+                nr = BK.n_real(x) if BK.ENABLED else None
+                if nr is not None:
+                    # bucketed decoder: padding rows never subdivide
+                    sub = sub & (torch.arange(sub.shape[0], device=sub.device) < nr).unsqueeze(1)
                 flat = sub.reshape(-1).nonzero()[:, 0]
+                if nr is not None:
+                    # pad the children list to a bucket with dummy children of the first padding row
+                    flat, n_children = BK.pad_index(flat, nr * self.factor ** DIM)
                 idx = torch.div(flat, self.factor ** DIM, rounding_mode='floor')
                 subidx = flat - idx * self.factor ** DIM
                 new_coords = chunked_index_select(x.coords, idx)
@@ -94,4 +102,6 @@ class SparseChannel2Spatial(nn.Module):
         out._scale = tuple([s / self.factor for s in x._scale])
         if cache is not None:           # only keep cache when subdiv following it
             out._spatial_cache = x._spatial_cache
+        elif BK.ENABLED and BK.n_real(x) is not None:
+            out.register_spatial_cache('n_real', n_children)
         return out

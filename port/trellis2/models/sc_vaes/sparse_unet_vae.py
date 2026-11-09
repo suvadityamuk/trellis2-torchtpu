@@ -5,6 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.utils.checkpoint
 from ...modules.utils import convert_module_to_f16, convert_module_to_f32, zero_module
+from ...utils import bucketing as BK
 from ...modules import sparse as sp
 from ...modules.norm import LayerNorm32
 
@@ -476,12 +477,15 @@ class SparseUnetVaeDecoder(nn.Module):
                     nn.init.constant_(module.bias, 0)
         self.apply(_basic_init)
 
-    def forward(self, x: sp.SparseTensor, guide_subs: Optional[List[sp.SparseTensor]] = None, return_subs: bool = False) -> sp.SparseTensor:
+    def forward(self, x: sp.SparseTensor, guide_subs: Optional[List[sp.SparseTensor]] = None, return_subs: bool = False,
+                _keep_padded: bool = False) -> sp.SparseTensor:
         assert guide_subs is None or self.pred_subdiv == False, "Only decoders with pred_subdiv=False can be used with guide_subs"
         assert return_subs == False or self.pred_subdiv == True, "Only decoders with pred_subdiv=True can be used with return_subs"
         
         h = self.from_latent(x)
         h = h.type(self.dtype)
+        if BK.ENABLED:
+            h = BK.pad_sparse(h)        # static (bucketed) shapes for every op below; stripped at the end
         subs_gt = []
         subs = []
         for i, res in enumerate(self.blocks):
@@ -490,15 +494,21 @@ class SparseUnetVaeDecoder(nn.Module):
                     if self.pred_subdiv:
                         if self.training:
                             subs_gt.append(h.get_spatial_cache('subdivision'))
+                        nr = BK.n_real(h) if BK.ENABLED else None
                         h, sub = block(h)
-                        subs.append(sub)
+                        subs.append(BK.strip(sub, nr) if nr is not None else sub)
                     else:
-                        h = block(h, subdiv=guide_subs[i] if guide_subs is not None else None)
+                        guide = guide_subs[i] if guide_subs is not None else None
+                        if BK.ENABLED and guide is not None:
+                            guide = h.replace(BK.pad_rows_to(guide.feats, h.feats.shape[0], False))
+                        h = block(h, subdiv=guide)
                 else:
                     h = block(h)
         h = h.type(x.dtype)
         h = h.replace(F.layer_norm(h.feats, h.feats.shape[-1:]))
         h = self.output_layer(h)
+        if BK.ENABLED and not _keep_padded:
+            h = BK.strip(h)
         if self.training and self.pred_subdiv:
             return h, subs_gt, subs
         else:
@@ -512,9 +522,11 @@ class SparseUnetVaeDecoder(nn.Module):
         
         h = self.from_latent(x)
         h = h.type(self.dtype)
+        if BK.ENABLED:
+            h = BK.pad_sparse(h)
         for i, res in enumerate(self.blocks):
             if i == upsample_times:
-                return h.coords
+                return BK.strip(h).coords if BK.ENABLED else h.coords
             for j, block in enumerate(res):
                 if i < len(self.blocks) - 1 and j == len(res) - 1:
                     h, sub = block(h)

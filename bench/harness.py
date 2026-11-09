@@ -78,6 +78,12 @@ def load_pipeline(impl: str, device: str, model_id: str = 'microsoft/TRELLIS.2-4
         pipe.models['tex_slat_flow_model_512'].cpu()
     if pipe.rembg_model is not None:
         pipe.rembg_model.cpu()
+    if impl == 'port':
+        try:
+            from trellis2.utils import tpu_opt
+            tpu_opt.apply(pipe)
+        except ImportError:
+            pass          # the initial port (tag tpu-initial) has no optimization switches
     # DINOv3 / rembg are moved by pipe.to() only when low_vram=False (set above).
     return pipe
 

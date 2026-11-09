@@ -178,3 +178,74 @@ def test_query_padding_is_exact():
     finally:
         FA.PAD_Q = 0
     assert torch.allclose(out, ref, atol=1e-5)
+
+
+def test_cfg_batching_matches_separate_passes():
+    import trellis2.pipelines.samplers.classifier_free_guidance_mixin as M
+    from trellis2.pipelines.samplers.flow_euler import FlowEulerCfgSampler
+    from trellis2.modules.sparse import SparseTensor
+    torch.manual_seed(0)
+
+    class Toy(torch.nn.Module):   # per-sample conditioning, like the flow models
+        def forward(self, x, t, cond):
+            c = cond.mean(dim=1)                                  # [B, C]
+            s = (t / 1000).view(-1, 1)                            # [B, 1]
+            if hasattr(x, 'coords'):
+                return x * (1 + s) + c[:, :x.feats.shape[1]]
+            return x * (1 + s.view(-1, 1, 1)) + c[:, :x.shape[1], None]
+    sampler, model = FlowEulerCfgSampler(sigma_min=1e-5), Toy()
+    cond, neg = torch.randn(1, 7, 16), torch.zeros(1, 7, 16)
+    dense = torch.randn(1, 8, 5)
+    coords = torch.cat([torch.zeros(40, 1, dtype=torch.int32), torch.randint(0, 9, (40, 3)).int()], 1)
+    sparse = SparseTensor(torch.randn(40, 8), coords)
+    for x in [dense, sparse]:
+        outs = []
+        for flag in [False, True]:
+            M.CFG_BATCH = flag
+            sampler.__dict__.pop('_cfg_tmpl', None)
+            p = sampler._inference_model(model, x, 0.7, cond, neg, guidance_strength=7.5, guidance_rescale=0.7)
+            outs.append(p.feats if hasattr(p, 'feats') else p)
+        M.CFG_BATCH = False
+        assert torch.allclose(outs[0], outs[1], atol=1e-5)
+
+
+def _small_decoders():
+    from trellis2.models.sc_vaes.fdg_vae import FlexiDualGridVaeDecoder
+    from trellis2.models.sc_vaes.sparse_unet_vae import SparseUnetVaeDecoder
+    kw = dict(model_channels=[64, 32, 32, 16, 16], latent_channels=8, num_blocks=[1, 1, 1, 1, 0],
+              block_type=['SparseConvNeXtBlock3d'] * 5, up_block_type=['SparseResBlockC2S3d'] * 4, block_args=[{}] * 5)
+    torch.manual_seed(0)
+    shape_dec = FlexiDualGridVaeDecoder(resolution=256, **kw).eval()
+    tex_dec = SparseUnetVaeDecoder(out_channels=6, pred_subdiv=False, **kw).eval()
+    for m in (shape_dec, tex_dec):          # fully random weights so every path (incl. zero-init ones) is active
+        for p_ in m.parameters():
+            p_.data = torch.randn_like(p_) * 0.2
+    return shape_dec.to(DEVICE), tex_dec.to(DEVICE)
+
+
+def test_bucketed_decoders_match_unbucketed():
+    import trellis2.utils.bucketing as BK
+    from trellis2.modules.sparse import SparseTensor
+    shape_dec, tex_dec = _small_decoders()
+    coords = random_voxels(B=1, R=16, p=0.12)
+    g = torch.Generator().manual_seed(1)
+    slat = SparseTensor(torch.randn(coords.shape[0], 8, generator=g).to(DEVICE), coords.to(DEVICE))
+    tslat = SparseTensor(torch.randn(coords.shape[0], 8, generator=g).to(DEVICE), coords.to(DEVICE))
+    outs = {}
+    for flag in [False, True]:
+        BK.ENABLED = flag
+        try:
+            with torch.no_grad():
+                (meshes, subs) = shape_dec(slat, return_subs=True)
+                up = shape_dec.upsample(slat, upsample_times=4)
+                tex = tex_dec(tslat, guide_subs=subs)
+        finally:
+            BK.ENABLED = False
+        outs[flag] = (meshes[0].vertices.cpu(), meshes[0].faces.cpu(), [s.coords.cpu() for s in subs], up.cpu(), tex.coords.cpu(), tex.feats.cpu())
+    a, b = outs[False], outs[True]
+    assert a[0].shape[0] > 0 and a[1].shape[0] > 0
+    assert torch.allclose(a[0], b[0], atol=1e-5)
+    assert torch.equal(a[1], b[1])
+    assert all(torch.equal(x, y) for x, y in zip(a[2], b[2]))
+    assert torch.equal(a[3], b[3]) and torch.equal(a[4], b[4])
+    assert torch.allclose(a[5], b[5], atol=1e-4)

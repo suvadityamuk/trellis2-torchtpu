@@ -55,7 +55,37 @@ def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, d
     self.weight = nn.Parameter(self.weight.permute(0, 2, 3, 4, 1).contiguous())
 
 
+# Opt-in: share neighbor maps between sparse tensors with identical coordinates (the texture decoder
+# runs on exactly the shape decoder's coordinates at every level). Maps above SHARE_MAX_N voxels are
+# not kept, to bound HBM. Cleared by clear_shared_neighbor_maps() after each decode.
+SHARE_MAPS = os.environ.get('TRELLIS_SHARE_NEIGHBOR_MAPS', '0') == '1'
+SHARE_MAX_N = int(os.environ.get('TRELLIS_SHARE_MAX_N', 8_000_000))
+_SHARED = {}
+
+
+def clear_shared_neighbor_maps():
+    _SHARED.clear()
+
+
+def _fingerprint(coords: torch.Tensor):
+    c = coords.int()
+    w = torch.tensor([1, 2654435761 & 0x7fffffff, 40503, 2246822519 & 0x7fffffff], dtype=torch.int32, device=c.device)
+    return (c.shape[0], int(c.sum()), int((c * w).sum()))
+
+
 def build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
+    if SHARE_MAPS and coords.shape[0] <= SHARE_MAX_N:
+        key = (_fingerprint(coords), tuple(kernel_size), tuple(dilation))
+        hit = _SHARED.get(key)
+        if hit is not None and torch.equal(hit[0], coords):
+            return hit[1]
+        out = _build_neighbor_map(coords, kernel_size, dilation)
+        _SHARED[key] = (coords, out)
+        return out
+    return _build_neighbor_map(coords, kernel_size, dilation)
+
+
+def _build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
     """
     Args:
         coords: [N, 4] int (batch, x, y, z)

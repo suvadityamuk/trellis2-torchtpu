@@ -18,6 +18,7 @@ from .sparse_unet_vae import (
 )
 from ...representations import Mesh
 from ...utils.fdg_mesh import flexible_dual_grid_to_mesh
+from ...utils import bucketing as BK
 
 
 class FlexiDualGridVaeEncoder(SparseUnetVaeEncoder):
@@ -81,7 +82,7 @@ class FlexiDualGridVaeDecoder(SparseUnetVaeDecoder):
         self.resolution = resolution
         
     def forward(self, x: sp.SparseTensor, gt_intersected: sp.SparseTensor = None, **kwargs):
-        decoded = super().forward(x, **kwargs)
+        decoded = None if (BK.ENABLED and not self.training) else super().forward(x, **kwargs)
         if self.training:
             h, subs_gt, subs = decoded
             vertices = h.replace((1 + 2 * self.voxel_margin) * F.sigmoid(h.feats[..., 0:3]) - self.voxel_margin)
@@ -94,6 +95,25 @@ class FlexiDualGridVaeDecoder(SparseUnetVaeDecoder):
                 train=True
             )) for v, i, q in zip(vertices, gt_intersected, quad_lerp)]
             return mesh, vertices, intersected_logits, subs_gt, subs
+        elif BK.ENABLED:
+            # bucketed: decode and extract the mesh on padded (static-shape) tensors; padding rows sit in
+            # batch PAD_BATCH, are never intersected, and their vertices are stripped by the extractor
+            decoded = super().forward(x, _keep_padded=True, **kwargs)
+            out_list = list(decoded) if isinstance(decoded, tuple) else [decoded]
+            h = out_list[0]
+            nr = BK.n_real(h)
+            vertices = (1 + 2 * self.voxel_margin) * F.sigmoid(h.feats[..., 0:3]) - self.voxel_margin
+            real = (torch.arange(h.feats.shape[0], device=h.feats.device) < nr).unsqueeze(1)
+            intersected = (h.feats[..., 3:6] > 0) & real
+            quad_lerp = F.softplus(h.feats[..., 6:7])
+            mesh = [Mesh(*flexible_dual_grid_to_mesh(
+                h.coords[:, 1:], vertices, intersected, quad_lerp,
+                aabb=[[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
+                grid_size=self.resolution,
+                train=False, batch=h.coords[:, 0], n_real=nr,
+            ))]
+            out_list[0] = mesh
+            return out_list[0] if len(out_list) == 1 else tuple(out_list)
         else:
             out_list = list(decoded) if isinstance(decoded, tuple) else [decoded]
             h = out_list[0]

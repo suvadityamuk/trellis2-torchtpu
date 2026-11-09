@@ -6,7 +6,7 @@
 #   scripts/tpu.sh pull <remote> <local>
 set -euo pipefail
 TPU_NAME=${TPU_NAME:-trellis-v6e}
-ZONE=${ZONE:-us-east5-b}
+ZONE=${ZONE:-europe-west4-a}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ssh_() { gcloud compute tpus tpu-vm ssh "$TPU_NAME" --zone="$ZONE" --command="$1" 2> >(grep -v -E '^(SSH|Using ssh|Warning: Permanently)' >&2); }
 case "$1" in

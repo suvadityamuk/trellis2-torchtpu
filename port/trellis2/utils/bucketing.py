@@ -1,0 +1,71 @@
+"""
+Shape bucketing for the sparse decoders (TPU optimization, opt-in with TRELLIS_BUCKET=1).
+
+TorchTPU compiles one XLA program per op per input shape. The sparse decoders' sizes (voxels per
+level, occupied bricks, halo insertions, mesh selections) are data dependent, so every new asset
+would compile hundreds of new programs. With bucketing, every such size is padded up to a value on
+a fixed geometric grid, so different assets reuse the same compiled programs.
+
+Padding voxels live in batch index `PAD_BATCH` (the real data is batch 0): they can never be a
+neighbor of a real voxel, their subdivision is masked off, and they sit after all real rows, so
+real outputs are exactly the unpadded ones followed by padding that is stripped at the end.
+The number of real rows travels in the sparse tensor's spatial cache under 'n_real'.
+"""
+import math
+import os
+import torch
+
+ENABLED = os.environ.get('TRELLIS_BUCKET', '0') == '1'
+RATIO = float(os.environ.get('TRELLIS_BUCKET_RATIO', '1.25'))
+MIN_BUCKET = 1024
+PAD_BATCH = 1
+
+
+def bucket(n: int) -> int:
+    """Smallest grid value strictly greater than n (always leaves >= 1 padding row)."""
+    b = MIN_BUCKET
+    while b <= n:
+        b = int(math.ceil(b * RATIO / 128) * 128)
+    return b
+
+
+def pow2(n: int) -> int:
+    return 1 << max(0, (int(n) - 1).bit_length())
+
+
+def n_real(x):
+    return x.get_spatial_cache('n_real') if hasattr(x, 'get_spatial_cache') else None
+
+
+def pad_sparse(x):
+    """Pad a batch-0 SparseTensor to bucket(N) rows; padding = zero features at (PAD_BATCH, 0, 0, 0)."""
+    from ..modules.sparse import SparseTensor
+    n = x.feats.shape[0]
+    B = bucket(n)
+    feats = torch.cat([x.feats, x.feats.new_zeros(B - n, *x.feats.shape[1:])], dim=0)
+    pc = x.coords.new_zeros(B - n, x.coords.shape[1])
+    pc[:, 0] = PAD_BATCH
+    out = SparseTensor(feats, torch.cat([x.coords, pc], dim=0), scale=x._scale)
+    out.register_spatial_cache('n_real', n)
+    return out
+
+
+def strip(x, n=None):
+    """Drop padding rows (keeps feats/coords of the first n rows)."""
+    from ..modules.sparse import SparseTensor
+    n = n_real(x) if n is None else n
+    if n is None:
+        return x
+    return SparseTensor(x.feats[:n], x.coords[:n], scale=x._scale)
+
+
+def pad_rows_to(t: torch.Tensor, rows: int, value=0) -> torch.Tensor:
+    if t.shape[0] >= rows:
+        return t
+    return torch.cat([t, t.new_full((rows - t.shape[0], *t.shape[1:]), value)], dim=0)
+
+
+def pad_index(idx: torch.Tensor, fill: int):
+    """Pad a 1-D index tensor (e.g. a nonzero result) to bucket(len); returns (padded, real_len)."""
+    n = idx.shape[0]
+    return pad_rows_to(idx, bucket(n), fill), n

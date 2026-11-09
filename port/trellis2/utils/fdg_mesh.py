@@ -13,6 +13,7 @@ from typing import *
 import os
 import numpy as np
 import torch
+from . import bucketing as BK
 from .tensor_ops import chunked_index_select as gather, row_chunks, pad_rows, ROW_CHUNK, VoxelTable, NeighborTable
 
 __all__ = ["flexible_dual_grid_to_mesh"]
@@ -49,7 +50,14 @@ def flexible_dual_grid_to_mesh(
     voxel_size: Union[float, list, tuple, np.ndarray, torch.Tensor] = None,
     grid_size: Union[int, list, tuple, np.ndarray, torch.Tensor] = None,
     train: bool = False,
+    batch: torch.Tensor = None,
+    n_real: int = None,
 ):
+    """
+    batch / n_real (bucketed decoders): per-row batch index (padding rows in a separate batch, so they
+    never neighbor real voxels) and the number of real rows; padding rows must not be intersected.
+    Outputs contain real vertices only.
+    """
     if MESH_BACKEND == 'o_voxel' or train:
         from o_voxel.convert import flexible_dual_grid_to_mesh as _ovoxel_impl
         return _ovoxel_impl(coords, dual_vertices, intersected_flag, split_weight,
@@ -76,20 +84,29 @@ def flexible_dual_grid_to_mesh(
     # minor dim padded to 128 lanes on TPU, so row-major small-width math is ~30-40x more expensive.
     N = dual_vertices.shape[0]
     cx, cy, cz = coords.int().t().contiguous().unbind(0)
-    table = NeighborTable(torch.stack([torch.zeros_like(cx), cx, cy, cz], dim=1))
+    bcol = torch.zeros_like(cx) if batch is None else batch.int()
+    table = NeighborTable(torch.stack([bcol, cx, cy, cz], dim=1))
 
     # Upstream: connected = (coords[:, None, None] + offs)[intersected_flag] -> (M, 4, 3), then
     # hashmap lookups. Here: look up every (axis, corner) offset for all voxels (unique, sorted
     # gather indices -- the fast case on TPU), then pick the intersected (voxel, axis) pairs with a
     # 1-D nonzero over the flattened [N, 3] mask (same row-major order as upstream).
     sel = intersected_flag.reshape(-1).nonzero()[:, 0]
+    M = sel.shape[0]
+    if n_real is not None and BK.ENABLED:
+        sel, M = BK.pad_index(sel, n_real * 3)      # padded entries: a padding voxel, masked below
     offs = [tuple(_EDGE_NEIGHBOR_VOXEL_OFFSET[a][j]) for j in range(4) for a in range(3)]
     looked = table.lookup_many(offs).view(4, 3 * N)                                         # [corner, axis*N + v]
     sel_am = (sel % 3) * N + torch.div(sel, 3, rounding_mode='floor')                        # (v, a) -> a*N + v
     corner_idx = [gather(looked[j], sel_am) for j in range(4)]                               # [M] each
     valid = (corner_idx[0] != N) & (corner_idx[1] != N) & (corner_idx[2] != N) & (corner_idx[3] != N)
+    if sel.shape[0] != M:
+        valid = valid & (torch.arange(sel.shape[0], device=device) < M)
     keep = valid.nonzero()[:, 0]
-    q = [gather(ci, keep) for ci in corner_idx]                                              # 4 x (L,)
+    L = keep.shape[0]
+    if n_real is not None and BK.ENABLED:
+        keep, L = BK.pad_index(keep, 0)              # padded quads are dropped from the output below
+    q = [gather(ci, keep).clamp(max=N - 1) for ci in corner_idx]   # clamp only affects padded entries                                              # 4 x (L,)
 
     vs = voxel_size.float()
     vx = (cx.float() + dual_vertices[:, 0]) * vs[0] + aabb[0, 0]
@@ -118,4 +135,6 @@ def flexible_dual_grid_to_mesh(
         use1 = w[0] * w[2] > w[1] * w[3]
     faces = [torch.where(use1, a, b) for a, b in zip(tri1, tri2)]                          # 6 x (L,)
     mesh_triangles = torch.stack(faces, dim=1).reshape(-1, 3)
+    if n_real is not None:
+        mesh_vertices, mesh_triangles = mesh_vertices[:n_real], mesh_triangles[:2 * L]
     return mesh_vertices, mesh_triangles

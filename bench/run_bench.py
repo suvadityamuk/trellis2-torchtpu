@@ -20,6 +20,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness as H  # noqa: E402
 
 
+def _cache_misses():
+    """TorchTPU compile-cache misses so far (private API used by its own perflab), or None."""
+    try:
+        import torch
+        return int(torch.tpu._get_cache_misses())
+    except Exception:
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--impl', choices=['upstream', 'port'], required=True)
@@ -78,6 +87,7 @@ def main():
         img = pipe.preprocess_image(Image.open(img_path))   # CPU only (inputs are RGBA -> no rembg)
         timer.reset(record=record)
         H.reset_peak(args.device)
+        misses0 = _cache_misses()
         t = time.perf_counter()
         with timer.span('total'):
             meshes = pipe.run(img, seed=seed, preprocess_image=False, pipeline_type=args.pipeline_type)
@@ -91,6 +101,7 @@ def main():
             'peak_mem_gb': H.peak_mem_gb(args.device), 'wall_seconds': wall,
             'ss_tokens': timer.meta.get('shape_flow_lr_tokens'), 'hr_tokens': timer.meta.get('shape_flow_hr_tokens'),
             'health': health,
+            'compile_cache_misses': (_cache_misses() - misses0) if misses0 is not None else None,
         }
         if record:
             rec = timer.record
@@ -117,7 +128,7 @@ def main():
                            'impl': args.impl, 'device': args.device, 'pipeline_type': args.pipeline_type,
                            'stages': stages, **stats}
                     f.write(json.dumps(row) + '\n'); f.flush()
-                    print(f"[{ii}:{seed}:{r}] total={stages['total']:.2f}s " +
+                    print(f"[{ii}:{seed}:{r}] compiles={stats['compile_cache_misses']} total={stages['total']:.2f}s " +
                           ' '.join(f'{k}={v:.2f}' for k, v in stages.items() if k != 'total'), flush=True)
 
 

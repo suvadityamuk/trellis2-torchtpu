@@ -470,6 +470,8 @@ class Trellis2ImageTo3DPipeline(Pipeline):
         """
         meshes, subs = self.decode_shape_slat(shape_slat, resolution)
         tex_voxels = self.decode_tex_slat(tex_slat, subs)
+        from ..modules.sparse.conv import conv_torch as _ct
+        _ct.clear_shared_neighbor_maps()
         out_mesh = []
         for m, v in zip(meshes, tex_voxels):
             # cumesh (CUDA-only, not PyTorch) hole filling; disabled on non-CUDA devices.

@@ -14,6 +14,18 @@ __all__ = [
 ]
 
 
+
+def _broadcast_per_batch(other: torch.Tensor, x) -> torch.Tensor:
+    """
+    Expand a per-batch tensor [B, ...] to per-element [T, ...] (same as other[x.batch_boardcast_map]).
+    Upstream gathers with the broadcast map, whose indices come in long runs (all zeros at batch 1):
+    the slowest gather pattern on TPU, hit by every modulation op of every transformer block.
+    Batch 1 uses native broadcasting; larger batches expand each (contiguous) segment.
+    """
+    if other.shape[0] == 1:
+        return other
+    return torch.cat([other[b:b + 1].expand(s.stop - s.start, *other.shape[1:]) for b, s in enumerate(x.layout)], dim=0)
+
 class VarLenTensor:
     """
     Sequential tensor with variable length.
@@ -201,8 +213,7 @@ class VarLenTensor:
     def __elemwise__(self, other: Union[torch.Tensor, 'VarLenTensor'], op: callable) -> 'VarLenTensor':
         if isinstance(other, torch.Tensor):
             try:
-                other = torch.broadcast_to(other, self.shape)
-                other = other[self.batch_boardcast_map]
+                other = _broadcast_per_batch(torch.broadcast_to(other, self.shape), self)
             except:
                 pass
         if isinstance(other, VarLenTensor):
@@ -717,8 +728,7 @@ class SparseTensor(VarLenTensor):
     def __elemwise__(self, other: Union[torch.Tensor, VarLenTensor], op: callable) -> 'SparseTensor':
         if isinstance(other, torch.Tensor):
             try:
-                other = torch.broadcast_to(other, self.shape)
-                other = other[self.batch_boardcast_map]
+                other = _broadcast_per_batch(torch.broadcast_to(other, self.shape), self)
             except:
                 pass
         if isinstance(other, VarLenTensor):
