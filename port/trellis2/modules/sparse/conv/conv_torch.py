@@ -16,7 +16,7 @@ import os
 import torch
 import torch.nn as nn
 from .. import SparseTensor
-from ....utils.tensor_ops import row_chunks, NeighborTable
+from ....utils.tensor_ops import row_chunks, NeighborTable, get_neighbor_table
 
 
 # 'loop': accumulate one kernel offset at a time (low memory).
@@ -55,33 +55,12 @@ def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, d
     self.weight = nn.Parameter(self.weight.permute(0, 2, 3, 4, 1).contiguous())
 
 
-# Opt-in: share neighbor maps between sparse tensors with identical coordinates (the texture decoder
-# runs on exactly the shape decoder's coordinates at every level). Maps above SHARE_MAX_N voxels are
-# not kept, to bound HBM. Cleared by clear_shared_neighbor_maps() after each decode.
-SHARE_MAPS = os.environ.get('TRELLIS_SHARE_NEIGHBOR_MAPS', '0') == '1'
-SHARE_MAX_N = int(os.environ.get('TRELLIS_SHARE_MAX_N', 8_000_000))
-_SHARED = {}
-
-
 def clear_shared_neighbor_maps():
-    _SHARED.clear()
-
-
-def _fingerprint(coords: torch.Tensor):
-    c = coords.int()
-    w = torch.tensor([1, 2654435761 & 0x7fffffff, 40503, 2246822519 & 0x7fffffff], dtype=torch.int32, device=c.device)
-    return (c.shape[0], int(c.sum()), int((c * w).sum()))
+    from ....utils.tensor_ops import clear_shared_tables
+    clear_shared_tables()
 
 
 def build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
-    if SHARE_MAPS and coords.shape[0] <= SHARE_MAX_N:
-        key = (_fingerprint(coords), tuple(kernel_size), tuple(dilation))
-        hit = _SHARED.get(key)
-        if hit is not None and torch.equal(hit[0], coords):
-            return hit[1]
-        out = _build_neighbor_map(coords, kernel_size, dilation)
-        _SHARED[key] = (coords, out)
-        return out
     return _build_neighbor_map(coords, kernel_size, dilation)
 
 
@@ -97,7 +76,7 @@ def _build_neighbor_map(coords: torch.Tensor, kernel_size, dilation):
         than unique indices on TPU.
     """
     assert tuple(kernel_size) == (3, 3, 3) and tuple(dilation) == (1, 1, 1), 'torch backend: 3x3x3, dilation 1'
-    table = NeighborTable(coords)
+    table = get_neighbor_table(coords)
     N = coords.shape[0]
     own = torch.arange(N, dtype=torch.int32, device=coords.device)
     offsets = torch.stack(torch.meshgrid(*[torch.arange(-1, 2)] * 3, indexing='ij'), dim=-1).reshape(-1, 3).tolist()

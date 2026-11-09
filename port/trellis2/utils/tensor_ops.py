@@ -233,8 +233,16 @@ class NeighborTable:
         Hh = self.H
         base = self.s * Hh ** 3 + ((self.lx + 1) * Hh + (self.ly + 1)) * Hh + (self.lz + 1)
         o = torch.tensor(offsets, dtype=torch.int32, device=base.device)          # device tensor: one program
-        pos = base.unsqueeze(0) + ((o[:, :1] * Hh + o[:, 1:2]) * Hh + o[:, 2:3])
-        return self.table.index_select(0, pos.reshape(-1)).view(len(offsets), -1)
+        K = len(offsets)
+        slab = 9 if K % 9 == 0 else K
+        # gather in slabs of 9 offsets: a single 27N-index gather needs >15 GB of program scratch at
+        # ~20M voxels (the per-slab program is the same for every slab, so it compiles once)
+        outs = []
+        for s0 in range(0, K, slab):
+            os_ = o[s0:s0 + slab]
+            pos = base.unsqueeze(0) + ((os_[:, :1] * Hh + os_[:, 1:2]) * Hh + os_[:, 2:3])
+            outs.append(self.table.index_select(0, pos.reshape(-1)).view(os_.shape[0], -1))
+        return torch.cat(outs, dim=0)
 
     def lookup(self, dx: int, dy: int, dz: int, rows: torch.Tensor = None) -> torch.Tensor:
         """Row index of voxel + (dx, dy, dz) for every voxel (or for `rows`), N if absent."""
@@ -245,3 +253,34 @@ class NeighborTable:
             s, lx, ly, lz = (t.index_select(0, rows) for t in (s, lx, ly, lz))
         pos = s * Hh ** 3 + ((lx + (1 + dx)) * Hh + (ly + (1 + dy))) * Hh + (lz + (1 + dz))
         return self.table.index_select(0, pos)
+
+
+# Opt-in (TRELLIS_SHARE_NEIGHBOR_MAPS=1): share NeighborTables between tensors with identical
+# coordinates. The texture decoder runs on exactly the shape decoder's coordinates at every level and
+# mesh extraction on its final level, so each table is built once instead of up to three times.
+# Tables are compact (~1000 int32 per occupied brick); cleared after each decode.
+SHARE_TABLES = os.environ.get('TRELLIS_SHARE_NEIGHBOR_MAPS', '0') == '1'
+_TABLES = {}
+
+
+def clear_shared_tables():
+    _TABLES.clear()
+
+
+def _fingerprint(coords: torch.Tensor):
+    c = coords.int()
+    w = torch.tensor([1, 2654435761 & 0x7fffffff, 40503, 2246822519 & 0x7fffffff], dtype=torch.int32, device=c.device)
+    return (tuple(c.shape), int(c.sum()), int((c * w).sum()))
+
+
+def get_neighbor_table(coords: torch.Tensor) -> 'NeighborTable':
+    """NeighborTable for [N, 4] (batch, x, y, z) coords, shared across identical coordinates when enabled."""
+    if not SHARE_TABLES:
+        return NeighborTable(coords)
+    key = _fingerprint(coords)
+    hit = _TABLES.get(key)
+    if hit is not None and torch.equal(hit[0], coords.int()):
+        return hit[1]
+    t = NeighborTable(coords)
+    _TABLES[key] = (coords.int(), t)
+    return t

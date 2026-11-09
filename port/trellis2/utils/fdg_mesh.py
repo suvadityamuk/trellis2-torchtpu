@@ -14,7 +14,7 @@ import os
 import numpy as np
 import torch
 from . import bucketing as BK
-from .tensor_ops import chunked_index_select as gather, row_chunks, pad_rows, ROW_CHUNK, VoxelTable, NeighborTable
+from .tensor_ops import chunked_index_select as gather, row_chunks, pad_rows, ROW_CHUNK, VoxelTable, NeighborTable, get_neighbor_table
 
 __all__ = ["flexible_dual_grid_to_mesh"]
 
@@ -85,7 +85,7 @@ def flexible_dual_grid_to_mesh(
     N = dual_vertices.shape[0]
     cx, cy, cz = coords.int().t().contiguous().unbind(0)
     bcol = torch.zeros_like(cx) if batch is None else batch.int()
-    table = NeighborTable(torch.stack([bcol, cx, cy, cz], dim=1))
+    table = get_neighbor_table(torch.stack([bcol, cx, cy, cz], dim=1))   # shared with the decoder's final level
 
     # Upstream: connected = (coords[:, None, None] + offs)[intersected_flag] -> (M, 4, 3), then
     # hashmap lookups. Here: look up every (axis, corner) offset for all voxels (unique, sorted

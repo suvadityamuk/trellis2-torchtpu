@@ -174,6 +174,9 @@ class SLatFlowModel(nn.Module):
         concat_cond: Optional[sp.SparseTensor] = None,
         **kwargs
     ) -> sp.SparseTensor:
+        from .flow_fast import FAST, fast_forward
+        if FAST and not self.training and not isinstance(cond, list):
+            return fast_forward(self, x, t, cond, concat_cond)
         if concat_cond is not None:
             x = sp.sparse_cat([x, concat_cond], dim=-1)
         if isinstance(cond, list):

@@ -249,3 +249,29 @@ def test_bucketed_decoders_match_unbucketed():
     assert all(torch.equal(x, y) for x, y in zip(a[2], b[2]))
     assert torch.equal(a[3], b[3]) and torch.equal(a[4], b[4])
     assert torch.allclose(a[5], b[5], atol=1e-4)
+
+
+def test_flow_fast_path_matches_original():
+    import trellis2.models.flow_fast as FF
+    from trellis2.models.structured_latent_flow import SLatFlowModel
+    from trellis2.modules.sparse import SparseTensor
+    torch.manual_seed(0)
+    m = SLatFlowModel(resolution=16, in_channels=8, model_channels=96, cond_channels=32, out_channels=8, num_blocks=2,
+                      num_heads=3, mlp_ratio=2.0, pe_mode='rope', share_mod=True, qk_rms_norm=True,
+                      qk_rms_norm_cross=True, initialization='scaled').eval().to(DEVICE)
+    for p_ in m.parameters():
+        p_.data = torch.randn_like(p_) * 0.1
+    for B in [1, 2]:
+        c = random_voxels(B=1, R=12, p=0.2)
+        coords = torch.cat([torch.cat([torch.full_like(c[:, :1], b), c[:, 1:]], 1) for b in range(B)]).to(DEVICE)
+        x = SparseTensor(torch.randn(coords.shape[0], 8).to(DEVICE), coords)
+        t = torch.tensor([300.0, 700.0][:B], device=DEVICE)
+        cond = torch.randn(B, 7, 32, device=DEVICE)
+        with torch.no_grad():
+            FF.FAST = False
+            ref = m(x, t, cond).feats.cpu()
+            FF.FAST = True
+            FF._PREP_CACHE.clear()
+            out = m(x, t, cond).feats.cpu()
+            FF.FAST = False
+        assert torch.allclose(out, ref, atol=1e-4), (B, (out - ref).abs().max())

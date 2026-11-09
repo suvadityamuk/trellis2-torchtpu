@@ -41,6 +41,10 @@ def main():
     ap.add_argument('--seeds', default='0')
     ap.add_argument('--repeats', type=int, default=3, help='runs per (image, seed); run 0 is first-seen')
     ap.add_argument('--no-warmup', action='store_true')
+    ap.add_argument('--prewarm', type=int, default=0,
+                    help='before benchmarking, run this many images disjoint from the benchmark set (from --prewarm-offset) '
+                         'once each, as a server that has already seen traffic; logged to prewarm.jsonl')
+    ap.add_argument('--prewarm-offset', type=int, default=9)
     ap.add_argument('--record', type=int, default=0, help='record stage I/O for the first N images (seed 0, run 0)')
     ap.add_argument('--decode-offload', action='store_true', help='move flow models to host during decode (upstream low_vram strategy; needed for 32 GB HBM)')
     ap.add_argument('--offload-min-tokens', type=int, default=0, help='only offload when the high-res stage has at least this many tokens')
@@ -117,6 +121,16 @@ def main():
         with open(os.path.join(args.out, 'warmup.json'), 'w') as f:
             json.dump({'stages': st, 'stats': ss}, f, indent=2)
         print(f"[warmup] total={st['total']:.2f}s", flush=True)
+
+    if args.prewarm:
+        t_pw = time.perf_counter()
+        with open(os.path.join(args.out, 'prewarm.jsonl'), 'a') as f:
+            for j, img_path in enumerate(images[args.prewarm_offset:args.prewarm_offset + args.prewarm]):
+                stages, stats = run_once(img_path, seeds[0])
+                f.write(json.dumps({'image': os.path.basename(img_path), 'order': j, 'stages': stages, **stats}) + '\n'); f.flush()
+                print(f"[prewarm {j}] compiles={stats['compile_cache_misses']} total={stages['total']:.2f}s tokens={stats['hr_tokens']}", flush=True)
+        info['prewarm_seconds'] = time.perf_counter() - t_pw
+        json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
 
     with open(os.path.join(args.out, 'runs.jsonl'), 'a') as f:
         for ii, img_path in zip(idx_list, bench_imgs):
