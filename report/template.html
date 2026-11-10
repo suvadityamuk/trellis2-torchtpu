@@ -341,21 +341,29 @@ function groupedBars(id, cats, series, opts = {}) {
     `Host offload forced by 32 GB of HBM: ${fmt(off('tpu_port'), 1)} s initial` + (HAS_OPT ? `, ${fmt(off('tpu_opt'), 1)} s optimized (only for assets that need it)` : '') + `.`;
   if (HAS_OPT) {
     const pf = flows('tpu_opt') / flows('a100_upstream');
-    note = (pf < 1 ? `The optimized TPU flow transformers are ${fmt((1 - pf) * 100, 0)}% faster than the A100 original's (each of the four flow stages is faster on average). The remaining gap is the sparse decoders and the host offload. ` : '') + note;
+    let cfgTxt = '';
+    if (DATA.gpu_cfg) {
+      const fl = pi => Object.values(pi).reduce((a, r) => a + ['ss_flow', 'shape_flow_lr', 'shape_flow_hr', 'tex_flow'].reduce((b, k) => b + r.stages_warm[k], 0), 0) / Object.keys(pi).length;
+      const g = fl(DATA.gpu_cfg.off) / fl(DATA.gpu_cfg.on);
+      const adj = flows('a100_upstream') / g;
+      cfgTxt = ` Part of that is batched guidance, which the original does not use but could: on the A100, batching guidance in the same port code makes the four flows ${fmt((g - 1) * 100, 0)}% faster (${fmt(fl(DATA.gpu_cfg.off), 1)} s → ${fmt(fl(DATA.gpu_cfg.on), 1)} s per asset). ` +
+        `Against an A100 original with the same batching (estimated ${fmt(adj, 1)} s), the optimized TPU flows are ${flows('tpu_opt') < adj ? fmt((1 - flows('tpu_opt') / adj) * 100, 0) + '% faster' : fmt((flows('tpu_opt') / adj - 1) * 100, 0) + '% slower'}.`;
+    }
+    note = (pf < 1 ? `With guided and unguided passes batched, the optimized TPU flow transformers are ${fmt((1 - pf) * 100, 0)}% faster than the A100 original's, which runs them separately (each of the four flow stages is faster on average).` + cfgTxt + ` The remaining gap is the sparse decoders and the host offload. ` : '') + note;
   }
   document.getElementById('stages-note').textContent = note;
 })();
 
 // ---------- optimized-version changes
-table('tbl-changes', ['change', 'what it does', 'measured effect'], [
-  ['Shape bucketing for the sparse decoders', 'Voxel counts, brick counts, halo insertions and mesh selections are padded to a fixed geometric grid of sizes (ratio 1.25). Padding voxels live in a separate batch index, never neighbor real voxels, never subdivide, and are stripped at the end.', 'Shape-decoder replay of the same asset with 1% of voxels removed (new exact sizes, mostly the same buckets): 265 s → 40 s once nonzero outputs were made static-length; outputs identical to the unbucketed decoders in tests'],
-  ['Bucketed, compiled flow transformers', 'Each block is rewritten as three pure-tensor functions with the weights as inputs, compiled once per token bucket and reused by all 30 blocks. Padding forms its own attention segment, so no attention mask is needed; attention runs eagerly at exact lengths.', '1,201 → 761 ms per forward at 20.9k tokens (1.58×); a second asset in the same bucket reuses the compiled blocks'],
-  ['Compiled sparse-structure flow', 'Its input is a fixed 16³ grid for every image, so its blocks compile once.', '253 → 70 ms per forward'],
-  ['Guided and unguided passes in one batch', 'The two classifier-free-guidance forwards run as one batch of 2 (the original runs two batch-1 forwards).', 'Half the model calls on guided steps; the original could adopt this too'],
-  ['Per-batch broadcast without index runs', 'Modulation vectors were broadcast to every token with a gather whose indices are all equal, the slowest gather pattern on TPU; native broadcasting is exact.', 'Removes 6 slow gathers per block per forward'],
-  ['Shared neighbor tables', 'The texture decoder and mesh extraction reuse the tables the shape decoder built on identical coordinates.', 'Each table built once instead of up to three times'],
-  ['Offload only when needed', 'Models move to host around decoding only for assets with at least 15k high-resolution tokens.', 'Saves ~10 s on small assets'],
-  ['Exact query padding in attention', 'Queries padded to a multiple of 2048 (keys untouched).', 'Cross-attention 1.8× faster at unaligned lengths'],
+table('tbl-changes', ['change', 'what it does', 'effect'], [
+  ['Shape bucketing for the sparse decoders', 'Voxel counts, brick counts, halo insertions and mesh selections are padded to a fixed geometric grid of sizes (ratio 1.25). Padding voxels live in a separate batch index, never neighbor real voxels, never subdivide, and are stripped at the end.', 'Measured: shape-decoder replay of the same asset with 1% of voxels removed (new exact sizes, mostly the same buckets): 265 s → 40 s once nonzero outputs were made static-length; outputs identical to the unbucketed decoders in tests'],
+  ['Bucketed, compiled flow transformers', 'Each block is rewritten as three pure-tensor functions with the weights as inputs, compiled once per token bucket and reused by all 30 blocks. Padding forms its own attention segment, so no attention mask is needed; attention runs eagerly at exact lengths.', 'Measured: 1,201 → 761 ms per forward at 20.9k tokens (1.58×); a second asset in the same bucket reuses the compiled blocks'],
+  ['Compiled sparse-structure flow', 'Its input is a fixed 16³ grid for every image, so its blocks compile once.', 'Measured: 253 → 70 ms per forward'],
+  ['Guided and unguided passes in one batch', 'The two classifier-free-guidance forwards run as one batch of 2 (the original runs two batch-1 forwards).', 'Expected: half the model calls on guided steps (the original could adopt this too)'],
+  ['Per-batch broadcast without index runs', 'Modulation vectors were broadcast to every token with a gather whose indices are all equal, the slowest gather pattern on TPU; native broadcasting is exact.', 'Expected: removes 6 slow gathers per block per forward (not isolated)'],
+  ['Shared neighbor tables', 'The texture decoder and mesh extraction reuse the tables the shape decoder built on identical coordinates.', 'Expected: each table built once instead of up to three times (not isolated)'],
+  ['Offload only when needed', 'Models move to host around decoding only for assets with at least 15k high-resolution tokens.', 'Measured: ~10 s per small asset (offload + reload times in the stage chart)'],
+  ['Exact query padding in attention', 'Queries padded to a multiple of 2048 (keys untouched).', 'Measured (microbenchmark): cross-attention 1.8× faster at unaligned lengths'],
 ]);
 
 // ---------- scatter: time vs size
@@ -519,7 +527,7 @@ table('tbl-journey', ['version', 'warm time (s)', 'change'], [
     'The A100 original uses hand-written CUDA/Triton kernels (FlexGEMM, flash-attn) for sparse convolution and attention. The TPU port uses gather-matmul convolution with no custom Pallas kernels; a Pallas sparse convolution is the obvious next step for the decoders.',
     'TPU timings use the default fp32 matmul precision (one bf16 pass). "highest" brings DINOv3 and the decoders to A100-port accuracy; it cost 5% or less in warm time on the two images where it was measured (initial port).',
     'Batched guidance changes the grouping of computation, not the math; the A100 original could adopt it too, so part of the optimized gain is algorithmic rather than TPU-specific. The other changes are TPU-specific.',
-    'The first-seen figure for the optimized port depends on how much of the bucket grid the warm-up covered (6 unrelated images, 20 minutes, here); a long-running server would see fewer compiles, a fresh process more.',
+    'The first-seen figure for the optimized port depends on how much of the bucket grid the warm-up covered (6 unrelated images, 20 minutes, here); a long-running server would see fewer compiles, a fresh process more. The A100 original and the initial TPU port had a single warmup image, so the first-seen comparison is not symmetric (it favours the optimized TPU).',
     'Free-running outputs differ slightly between platforms (thresholded decisions such as occupancy), so per-image workloads differ by up to ~10%. The scaling charts and teacher-forced parity control for this.',
     'Cost per asset uses on-demand list prices and excludes host time outside the timed stages (model loading, ~1.5–2.5 minutes per process).',
     'TPU v7 (Ironwood, 192 GB HBM per chip) is supported by TorchTPU but the project had no TPU7x quota; it would remove the offload but not the compile or gather costs.',

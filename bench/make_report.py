@@ -82,6 +82,9 @@ def main():
         data['prewarm'] = [{'order': r['order'], 'image': r['image'][:12], 'total': r['stages']['total'],
                             'comparable': sum(r['stages'].get(k, 0.0) for k in COMPARABLE),
                             'compiles': r.get('compile_cache_misses'), 'tokens': r.get('hr_tokens')} for r in pw]
+    c0, c1 = load('a100_v1/port_cfg0/runs.jsonl'), load('a100_v1/port_cfg1/runs.jsonl')
+    if c0 and c1:
+        data['gpu_cfg'] = {'off': per_image(c0), 'on': per_image(c1)}
     data['initial_check'] = per_image(load('initial_check/runs.jsonl') or []) if load('initial_check/runs.jsonl') else None
     hp = load('tpu_highest/runs.jsonl')
     if hp:
