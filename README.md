@@ -18,6 +18,20 @@ A port of [microsoft/TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (pinned 
 - `results/` — raw runs (`runs.jsonl`), parity JSON, environment dumps
 - `report/` — report template, generated `index.html` and `data.json`
 
+## Versions compared
+
+| version | how to run | result (8 images, warm, vs A100 original) |
+|---|---|---|
+| A100 original | upstream TRELLIS.2 @ 75fbf01, CUDA backends | 1.00x |
+| TPU initial port | git tag `tpu-initial`, pure-PyTorch backends | 0.48x |
+| TPU optimized | this tree + `source bench/opt_env.sh` | 0.81x (1.69x faster than initial) |
+
+The optimized switches are opt-in and exact (same outputs up to rounding; see `port/trellis2/utils/tpu_opt.py`):
+shape bucketing for the sparse decoders (`TRELLIS_BUCKET`), bucketed + compiled flow transformers
+(`TRELLIS_FLOW_FAST`, `TRELLIS_FLOW_COMPILE`, `models/flow_fast.py`), compiled sparse-structure flow
+(`TRELLIS_COMPILE_SS`), batched guidance (`TRELLIS_CFG_BATCH`), shared neighbor tables
+(`TRELLIS_SHARE_NEIGHBOR_MAPS`), query padding (`TRELLIS_ATTN_PAD_Q`), offload only above 15k tokens.
+
 ## Backend selection
 
 ```bash
@@ -32,7 +46,7 @@ Optional: `TRELLIS_ATTN_PAD_Q=2048` (exact query padding for TPU flash attention
 
 ## Reproduce
 
-TPU (v6e-1 VM, runtime `v2-alpha-tpuv6e`):
+TPU (v6e-1 VM, runtime `v2-alpha-tpuv6e`; `scripts/tpu_setup.sh` pins the exact software versions):
 
 ```bash
 scripts/tpu.sh sync
@@ -49,6 +63,13 @@ scripts/push_code.sh
 hf jobs run --flavor a100-large --secrets HF_TOKEN -v hf://buckets/<user>/trellis-torchtpu-bench:/mnt \
   -e RUN_TAG=a100_v1 -e MODE=both -e "BENCH_ARGS=--num-images 8 --repeats 3 --record 8" \
   pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel bash /mnt/code/jobs/gpu_bench.sh
+```
+
+Optimized TPU run (fresh compile cache, 6 disjoint warm-up images, then the 8 benchmark images):
+
+```bash
+scripts/tpu.sh run "source bench/opt_env.sh; TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT=~/cache_final \
+  python bench/run_bench.py --impl port --device tpu --num-images 8 --repeats 2 --no-warmup --prewarm 6 \$OPT_ARGS --out results/tpu_opt"
 ```
 
 Report:
