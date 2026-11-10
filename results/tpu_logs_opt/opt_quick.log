@@ -1,0 +1,133 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794266747.845964  125607 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1794266748.862239  125607 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1794266748.864952  125607 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1794266833.914750  125607 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1794266835.145613  125607 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+/home/suvaditya/bench/bench/harness.py:305: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+{
+  "torch": "2.14.1+cpu",
+  "device": "tpu",
+  "python": "3.12.16",
+  "tpu": "_TpuDeviceProperties(name='TPU v6e', total_memory=34359738368, multi_processor_count=1)",
+  "torch_tpu": "0.2.0",
+  "ATTN_BACKEND": "sdpa",
+  "SPARSE_ATTN_BACKEND": "sdpa",
+  "SPARSE_CONV_BACKEND": "torch",
+  "TRELLIS_HALF_DTYPE": null,
+  "TORCH_TPU_DEFER_AND_FUSE": null,
+  "TORCH_CONV_ALGO": null,
+  "TRELLIS_MESH_BACKEND": null,
+  "impl": "port",
+  "pipeline_type": "1024_cascade",
+  "image_dir": "/home/suvaditya/bench/third_party/TRELLIS.2/assets/example_image",
+  "num_images": 8,
+  "image_offset": 1,
+  "images": "2,5",
+  "seeds": "0",
+  "repeats": 2,
+  "no_warmup": true,
+  "record": 0,
+  "decode_offload": true,
+  "offload_min_tokens": 15000,
+  "matmul_precision": "highest",
+  "out": "results/opt_quick",
+  "load_seconds": 96.90579662099981,
+  "tier3_cache": "/home/suvaditya/cache_opt"
+}
+I0000 00:00:1794266845.822200  126019 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/cache_opt
+I0000 00:00:1794266845.822231  126019 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1794266845.822237  126019 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1794266845.823048  126107 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1794266845.823174  126107 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/cache_opt/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/conv.py:560: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+  return F.conv2d(
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]W1109 23:27:33.626000 125607 torch/_dynamo/convert_frame.py:2008] [4/8] torch._dynamo hit config.recompile_limit (8)
+W1109 23:27:33.626000 125607 torch/_dynamo/convert_frame.py:2008] [4/8]    function: 'torch_dynamo_resume_in_scaled_dot_product_attention_at_125' (/home/suvaditya/bench/port/trellis2/modules/attention/full_attn.py:125)
+W1109 23:27:33.626000 125607 torch/_dynamo/convert_frame.py:2008] [4/8]    last reason: 4/7: tensor 'k' size mismatch at index 1. expected 1029, actual 4096
+W1109 23:27:33.626000 125607 torch/_dynamo/convert_frame.py:2008] [4/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1109 23:27:33.626000 125607 torch/_dynamo/convert_frame.py:2008] [4/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Sampling sparse structure:   8%|▊         | 1/12 [00:07<01:21,  7.43s/it]Sampling sparse structure:  33%|███▎      | 4/12 [00:07<00:11,  1.44s/it]Sampling sparse structure:  67%|██████▋   | 8/12 [00:07<00:02,  1.72it/s]Sampling sparse structure:  92%|█████████▏| 11/12 [00:08<00:00,  2.01it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:08<00:00,  1.36it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:10<02:00, 10.95s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:11<00:25,  2.88s/it]Sampling shape SLat:  50%|█████     | 6/12 [00:11<00:06,  1.14s/it]Sampling shape SLat:  75%|███████▌  | 9/12 [00:11<00:01,  1.59it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:20<00:00,  1.66s/it]Sampling shape SLat: 100%|██████████| 12/12 [00:20<00:00,  1.74s/it]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:12<02:15, 12.35s/it]Sampling shape SLat:  33%|███▎      | 4/12 [00:12<00:18,  2.37s/it]Sampling shape SLat:  58%|█████▊    | 7/12 [00:12<00:05,  1.12s/it]Sampling shape SLat:  83%|████████▎ | 10/12 [00:20<00:03,  1.83s/it]Sampling shape SLat: 100%|██████████| 12/12 [00:20<00:00,  1.75s/it]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 33.55it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 35.10it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 35.73it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 35.37it/s]
+[2:0:0] compiles=1436 total=522.08s cond_512=0.17 cond_1024=0.26 ss_flow=11.79 ss_decode=13.57 shape_flow_lr=21.46 shape_upsample=167.05 shape_flow_hr=21.74 tex_flow=2.37 mesh_extract=37.64 shape_decode=250.28 tex_decode=2.18
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:00, 33.13it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:00<00:00, 35.81it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:00<00:00, 35.88it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:00<00:00, 35.55it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:01,  8.83it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:00, 18.83it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:00<00:00, 22.02it/s]Sampling shape SLat:  83%|████████▎ | 10/12 [00:00<00:00, 24.31it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:00<00:00, 23.48it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:00<00:03,  3.17it/s]Sampling shape SLat:  33%|███▎      | 4/12 [00:00<00:00, 11.03it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:00<00:00, 16.10it/s]Sampling shape SLat:  83%|████████▎ | 10/12 [00:00<00:00, 19.97it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:00<00:00, 17.12it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  33%|███▎      | 4/12 [00:00<00:00, 34.57it/s]Sampling texture SLat:  67%|██████▋   | 8/12 [00:00<00:00, 34.88it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 35.08it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 34.97it/s]
+[2:0:1] compiles=1 total=14.66s cond_512=0.08 cond_1024=0.19 ss_flow=4.36 ss_decode=0.03 shape_flow_lr=1.20 shape_upsample=0.89 shape_flow_hr=3.18 tex_flow=1.64 mesh_extract=0.05 shape_decode=1.78 tex_decode=1.10
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:  33%|███▎      | 4/12 [00:00<00:00, 35.76it/s]Sampling sparse structure:  67%|██████▋   | 8/12 [00:00<00:00, 32.52it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:00<00:00, 32.18it/s]Sampling sparse structure: 100%|██████████| 12/12 [00:00<00:00, 32.55it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:10<01:58, 10.74s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:10<00:25,  2.82s/it]Sampling shape SLat:  50%|█████     | 6/12 [00:10<00:06,  1.12s/it]Sampling shape SLat:  75%|███████▌  | 9/12 [00:11<00:01,  1.63it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:19<00:00,  1.47s/it]Sampling shape SLat: 100%|██████████| 12/12 [00:19<00:00,  1.62s/it]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:18<03:18, 18.05s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:18<00:42,  4.72s/it]Sampling shape SLat:  50%|█████     | 6/12 [00:18<00:11,  1.85s/it]Sampling shape SLat:  75%|███████▌  | 9/12 [00:18<00:03,  1.00s/it]Sampling shape SLat: 100%|██████████| 12/12 [00:27<00:00,  1.79s/it]Sampling shape SLat: 100%|██████████| 12/12 [00:27<00:00,  2.28s/it]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  25%|██▌       | 3/12 [00:00<00:00, 28.64it/s]Sampling texture SLat:  58%|█████▊    | 7/12 [00:00<00:00, 30.14it/s]Sampling texture SLat:  92%|█████████▏| 11/12 [00:00<00:00, 30.74it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 30.53it/s]
+E0000 00:00:1794268299.071278  126020 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.35G at the bottom of memory. That was not possible. There are 13.96G free, 1.02G reserved, and 14.98G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.088014  126020 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.75G free, 277.55M reserved, and 15.02G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.088089  126020 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.75G free, 277.55M reserved, and 15.02G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.095152  126019 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.095199  126019 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.613173  126019 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268299.613213  126019 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+Traceback (most recent call last):
+  File "/home/suvaditya/bench/bench/run_bench.py", line 136, in <module>
+    main()
+  File "/home/suvaditya/bench/bench/run_bench.py", line 126, in main
+    stages, stats = run_once(img_path, seed, record=rec)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/run_bench.py", line 96, in run_once
+    health = H.check_outputs(m)
+             ^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 283, in check_outputs
+    stats = {'vertex_abs_sum': float(v.abs().sum().item()), 'attr_mean': float(mesh.attrs.float().mean().item()),
+                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: a required argument is in a failed state
+I0000 00:00:1794268311.789159  125607 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1794268311.789304  125607 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=197355
+num_cache_hits=194788 {98.6%}
+num_compilations=2517
+peak_compilation_memory_bytes=unknown
+

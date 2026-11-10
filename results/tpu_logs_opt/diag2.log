@@ -1,0 +1,65 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794277148.959328  202854 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1794277149.983150  202854 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1794277149.985837  202854 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+I0000 00:00:1794277153.451880  202854 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1794277154.685757  202854 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+I0000 00:00:1794277155.134394  203181 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/cache_diag2
+I0000 00:00:1794277155.134425  203181 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1794277155.134431  203181 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1794277155.135255  203269 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1794277155.135371  203269 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/cache_diag2/757be53b24d75451
+[W1110 02:19:15.862023548 env_vars.h:405] Warning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (function operator())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+== run 0: total 314.39s  (input tokens 11229)  new programs: 747
+  conv.neighbor_map         186.76s  calls=5  new_programs=433
+    nt.build                182.80s  calls=5  new_programs=386
+  c2s                        47.12s  calls=8  new_programs=117
+  mesh_extract               41.85s  calls=1  new_programs=69
+  conv.gather_matmul          9.01s  calls=40  new_programs=65
+    conv.rows(chunk)          7.68s  calls=40  new_programs=56
+  linear                      3.75s  calls=70  new_programs=14
+  layernorm32                 1.49s  calls=40  new_programs=18
+  other (unattributed)       24.43s
+== run 1: total 40.09s  (input tokens 11108)  new programs: 132
+  conv.neighbor_map          26.98s  calls=5  new_programs=91
+    nt.build                 26.03s  calls=5  new_programs=82
+  c2s                         7.93s  calls=8  new_programs=12
+  conv.gather_matmul          2.60s  calls=40  new_programs=12
+    conv.rows(chunk)          2.28s  calls=40  new_programs=10
+  linear                      1.01s  calls=70  new_programs=4
+  mesh_extract                0.40s  calls=1  new_programs=0
+  layernorm32                 0.22s  calls=40  new_programs=3
+  other (unattributed)        0.95s
+== run 2: total 3.79s  (input tokens 11108)  new programs: 4
+  conv.gather_matmul          1.48s  calls=40  new_programs=0
+    conv.rows(chunk)          1.46s  calls=40  new_programs=0
+  c2s                         1.23s  calls=8  new_programs=0
+  conv.neighbor_map           0.52s  calls=5  new_programs=4
+  mesh_extract                0.40s  calls=1  new_programs=0
+  layernorm32                 0.05s  calls=40  new_programs=0
+  linear                      0.05s  calls=70  new_programs=0
+    conv N=   985600 Ci= 128 Co= 128 torch.float16  calls=  5 total=   0.36s per=    72.0ms
+    conv N=  4700032 Ci=  64 Co=  64 torch.float16  calls=  1 total=   0.31s per=   309.0ms
+    conv N=    54016 Ci= 512 Co= 512 torch.float16  calls= 17 total=   0.26s per=    15.5ms
+    conv N=   206464 Ci= 256 Co= 256 torch.float16  calls=  9 total=   0.25s per=    28.0ms
+    conv N=   985600 Ci= 128 Co= 512 torch.float16  calls=  1 total=   0.14s per=   136.0ms
+    conv N=   206464 Ci= 256 Co=1024 torch.float16  calls=  1 total=   0.06s per=    55.3ms
+    conv N=    11136 Ci=1024 Co=1024 torch.float16  calls=  4 total=   0.05s per=    13.1ms
+    conv N=    54016 Ci= 512 Co=2048 torch.float16  calls=  1 total=   0.03s per=    31.8ms
+    conv N=    11136 Ci=1024 Co=4096 torch.float16  calls=  1 total=   0.02s per=    18.6ms
+  other (unattributed)        0.06s
+I0000 00:00:1794277518.945300  202854 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1794277518.945356  202854 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=27098
+num_cache_hits=26210 {96.7%}
+num_compilations=888
+peak_compilation_memory_bytes=unknown
+

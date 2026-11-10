@@ -1,0 +1,125 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794268466.707319  140408 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1794268467.732895  140408 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1794268467.735559  140408 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1794268552.722439  140408 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1794268553.964809  140408 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+/home/suvaditya/bench/bench/harness.py:305: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+{
+  "torch": "2.14.1+cpu",
+  "device": "tpu",
+  "python": "3.12.16",
+  "tpu": "_TpuDeviceProperties(name='TPU v6e', total_memory=34359738368, multi_processor_count=1)",
+  "torch_tpu": "0.2.0",
+  "ATTN_BACKEND": "sdpa",
+  "SPARSE_ATTN_BACKEND": "sdpa",
+  "SPARSE_CONV_BACKEND": "torch",
+  "TRELLIS_HALF_DTYPE": null,
+  "TORCH_TPU_DEFER_AND_FUSE": null,
+  "TORCH_CONV_ALGO": null,
+  "TRELLIS_MESH_BACKEND": null,
+  "impl": "port",
+  "pipeline_type": "1024_cascade",
+  "image_dir": "/home/suvaditya/bench/third_party/TRELLIS.2/assets/example_image",
+  "num_images": 8,
+  "image_offset": 1,
+  "images": "5,2",
+  "seeds": "0",
+  "repeats": 2,
+  "no_warmup": true,
+  "prewarm": 0,
+  "prewarm_offset": 9,
+  "record": 0,
+  "decode_offload": true,
+  "offload_min_tokens": 15000,
+  "matmul_precision": "highest",
+  "out": "results/opt_quick2",
+  "load_seconds": 97.46035299300001,
+  "tier3_cache": "/home/suvaditya/cache_opt"
+}
+I0000 00:00:1794268565.268187  140829 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/cache_opt
+I0000 00:00:1794268565.268217  140829 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1794268565.268223  140829 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1794268565.269043  140917 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1794268565.269208  140917 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/cache_opt/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/conv.py:560: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+  return F.conv2d(
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:05<01:05,  5.94s/it]Sampling sparse structure:  17%|█▋        | 2/12 [00:12<01:05,  6.60s/it]Sampling sparse structure:  25%|██▌       | 3/12 [00:23<01:13,  8.16s/it]Sampling sparse structure:  33%|███▎      | 4/12 [00:37<01:25, 10.70s/it]Sampling sparse structure:  42%|████▏     | 5/12 [00:56<01:36, 13.79s/it]Sampling sparse structure:  50%|█████     | 6/12 [01:22<01:46, 17.79s/it]Sampling sparse structure:  58%|█████▊    | 7/12 [01:54<01:52, 22.50s/it]Sampling sparse structure:  67%|██████▋   | 8/12 [02:34<01:52, 28.08s/it]W1109 23:59:05.428000 140408 torch/_dynamo/convert_frame.py:2008] [4/512] torch._dynamo hit config.recompile_limit (512)
+W1109 23:59:05.428000 140408 torch/_dynamo/convert_frame.py:2008] [4/512]    function: 'torch_dynamo_resume_in_scaled_dot_product_attention_at_125' (/home/suvaditya/bench/port/trellis2/modules/attention/full_attn.py:125)
+W1109 23:59:05.428000 140408 torch/_dynamo/convert_frame.py:2008] [4/512]    last reason: 4/511: tensor 'k' size mismatch at index 1. expected 1029, actual 4096
+W1109 23:59:05.428000 140408 torch/_dynamo/convert_frame.py:2008] [4/512] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1109 23:59:05.428000 140408 torch/_dynamo/convert_frame.py:2008] [4/512] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Sampling sparse structure:  75%|███████▌  | 9/12 [02:59<01:21, 27.16s/it]Sampling sparse structure:  92%|█████████▏| 11/12 [03:00<00:14, 14.63s/it]Sampling sparse structure: 100%|██████████| 12/12 [03:01<00:00, 15.09s/it]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:01<00:11,  1.04s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:01<00:02,  3.19it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:01<00:00,  6.72it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:01<00:00, 10.02it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:01<00:00,  6.53it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:02<00:00,  5.98it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:05<01:05,  5.97s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:06<00:14,  1.59s/it]Sampling shape SLat:  42%|████▏     | 5/12 [00:06<00:05,  1.25it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:06<00:01,  2.46it/s]Sampling shape SLat:  83%|████████▎ | 10/12 [00:06<00:00,  2.76it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:06<00:00,  1.72it/s]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:  25%|██▌       | 3/12 [00:00<00:00, 28.12it/s]Sampling texture SLat:  58%|█████▊    | 7/12 [00:00<00:00, 29.84it/s]Sampling texture SLat:  92%|█████████▏| 11/12 [00:00<00:00, 30.33it/s]Sampling texture SLat: 100%|██████████| 12/12 [00:00<00:00, 30.13it/s]
+E0000 00:00:1794268910.734701  140830 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.35G at the bottom of memory. That was not possible. There are 13.96G free, 1.02G reserved, and 14.98G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268910.751670  140830 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.75G free, 277.55M reserved, and 15.02G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268910.751710  140830 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.75G free, 277.55M reserved, and 15.02G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268910.758991  140829 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268910.759183  140829 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268911.277240  140829 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+E0000 00:00:1794268911.277290  140829 device_buffer.cc:577] [SetAsError] Failed to set materialization error: FAILED_PRECONDITION: attempted to set materialization error after materialization was already started [type.googleapis.com/torch_tpu.root_op_name='']
+=== Source Location Trace: ===
+csrc/common/status_builder.cc:99
+
+Traceback (most recent call last):
+  File "/home/suvaditya/bench/bench/run_bench.py", line 150, in <module>
+    main()
+  File "/home/suvaditya/bench/bench/run_bench.py", line 140, in main
+    stages, stats = run_once(img_path, seed, record=rec)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/run_bench.py", line 100, in run_once
+    health = H.check_outputs(m)
+             ^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 283, in check_outputs
+    stats = {'vertex_abs_sum': float(v.abs().sum().item()), 'attr_mean': float(mesh.attrs.float().mean().item()),
+                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: a required argument is in a failed state
+I0000 00:00:1794268984.004174  140408 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1794268984.004237  140408 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=63868
+num_cache_hits=62494 {97.8%}
+num_compilations=683
+peak_compilation_memory_bytes=unknown
+

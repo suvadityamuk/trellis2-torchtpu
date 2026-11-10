@@ -33,6 +33,8 @@ def main():
     ap.add_argument('--sensitivity', action='store_true', help='also measure flow noise floor (CUDA: flash vs math SDPA)')
     ap.add_argument('--limit', type=int, default=0, help='only the first N records')
     ap.add_argument('--decode-offload', action='store_true', help='move flow models to host for decoder stages (32 GB HBM)')
+    ap.add_argument('--records-only', default=None, help='comma list of record name prefixes to run')
+    ap.add_argument('--merge', action='store_true', help='add results to an existing --out file')
     ap.add_argument('--matmul-precision', default=None, help="torch.set_float32_matmul_precision ('highest'|'high'|'medium')")
     args = ap.parse_args()
 
@@ -55,7 +57,12 @@ def main():
         return out, time.perf_counter() - t0
 
     results = {}
-    for rec_path in sorted(glob.glob(os.path.join(args.records, 'record_*.pt')))[:args.limit or None]:
+    if args.merge and os.path.exists(args.out):
+        results = json.load(open(args.out))['results']
+    paths = sorted(glob.glob(os.path.join(args.records, 'record_*.pt')))[:args.limit or None]
+    if args.records_only:
+        paths = [p_ for p_ in paths if any(os.path.basename(p_)[len('record_'):].startswith(x) for x in args.records_only.split(','))]
+    for rec_path in paths:
         name = os.path.basename(rec_path)[len('record_'):-3]
         rec = torch.load(rec_path, weights_only=False)
         r = {}
@@ -100,6 +107,7 @@ def main():
             for k in FLOW_MODELS.values():
                 pipe.models[k[1]].to('cpu')
             pipe.image_cond_model.to('cpu')
+            out = x0 = kw = None                # drop device references from the flow stages
             torch.accelerator.empty_cache()
 
         # Sparse-structure decoder: logits and resulting occupancy

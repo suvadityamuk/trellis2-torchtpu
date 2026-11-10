@@ -1,0 +1,347 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794290866.406981  324304 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+I0000 00:00:1794290867.428660  324304 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1794290867.431330  324304 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1794290952.491091  324304 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1794290953.738570  324304 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+== 22a868bac8e6_s0
+I0000 00:00:1794290966.768018  324786 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/cache_final
+I0000 00:00:1794290966.768058  324786 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1794290966.768064  324786 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1794290966.768923  324874 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1794290966.769048  324874 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/cache_final/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+{
+ "cond_512": {
+  "rel_l2": 0.0030128197432114463,
+  "max_abs": 0.04253053665161133,
+  "mean_abs": 0.002291226710723351,
+  "cosine": 0.9999954614586144,
+  "seconds": 0.17374870499770623
+ },
+ "cond_1024": {
+  "rel_l2": 0.003439095774484986,
+  "max_abs": 0.1367945671081543,
+  "mean_abs": 0.002508216674481643,
+  "cosine": 0.9999940863100961,
+  "seconds": 0.2144057339974097
+ },
+ "ss_flow": {
+  "rel_l2": 0.0746274187371111,
+  "max_abs": 1.05898717045784,
+  "mean_abs": 0.03278950419321802,
+  "cosine": 0.9972189605240669,
+  "seconds": 1.8190287990000797
+ },
+ "shape_flow_lr": {
+  "iou": 1.0,
+  "n_out": 9580,
+  "n_ref": 9580,
+  "rel_l2": 0.11900223434524934,
+  "max_abs": 2.0841357111930847,
+  "mean_abs": 0.06342063180277137,
+  "cosine": 0.9929372573027819,
+  "seconds": 5.681109578999894
+ },
+ "shape_flow_hr": {
+  "iou": 1.0,
+  "n_out": 47684,
+  "n_ref": 47684,
+  "rel_l2": 0.11948532763677824,
+  "max_abs": 4.233403921127319,
+  "mean_abs": 0.04967152758118683,
+  "cosine": 0.9928694172654169,
+  "seconds": 59.273310261000006
+ },
+ "tex_flow": {
+  "iou": 1.0,
+  "n_out": 47684,
+  "n_ref": 47684,
+  "rel_l2": 0.034996779866431404,
+  "max_abs": 0.43564629554748535,
+  "mean_abs": 0.01941850162189242,
+  "cosine": 0.999399908822368,
+  "seconds": 33.536362070000905
+ },
+ "ss_decode": {
+  "rel_l2": 0.0016801420526522343,
+  "max_abs": 3.0647201538085938,
+  "mean_abs": 0.15106846119650186,
+  "cosine": 0.9999986019367503,
+  "seconds": 0.2521784319978906,
+  "occupancy_iou": 0.9996258020401001
+ },
+ "shape_upsample": {
+  "iou": 0.9814672216765814,
+  "n_out": 4129500,
+  "n_ref": 4128013,
+  "seconds": 8.302265145001002
+ },
+ "shape_decode": {
+  "vertex_nn_mean_vox": 0.026140250672946536,
+  "vertex_nn_p99_vox": 0.48014223397772204,
+  "vertex_exact_frac": 0.05919,
+  "chamfer_l1": 0.0003533475944058336,
+  "self_chamfer_l1": 0.00034870879961150167,
+  "hausdorff_95": 0.0005813181101212486,
+  "n_vertices": [
+   16109183,
+   16106646
+  ],
+  "n_faces": [
+   32523018,
+   32484666
+  ],
+  "fscore@0.001": 0.9992549997748323,
+  "fscore@0.002": 0.9999724999937498,
+  "fscore@0.005": 1.0,
+  "seconds": 30.34459558999879,
+  "subs_iou": [
+   1.0,
+   0.999949672413162,
+   0.9997529474738879,
+   0.9963873805941577
+  ]
+ },
+ "tex_decode": {
+  "iou": 1.0,
+  "n_out": 16106646,
+  "n_ref": 16106646,
+  "rel_l2": 0.003994866524443408,
+  "max_abs": 0.018976449966430664,
+  "mean_abs": 0.002474394886099818,
+  "cosine": 0.9999922280723068,
+  "seconds": 27.54220732899921
+ }
+}
+/home/suvaditya/bench/bench/harness.py:305: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+== 25d412fe36aa_s0
+{
+ "cond_512": {
+  "rel_l2": 0.0030076506414578722,
+  "max_abs": 0.09743547439575195,
+  "mean_abs": 0.002227877776336161,
+  "cosine": 0.9999954770187994,
+  "seconds": 0.08638731699829805
+ },
+ "cond_1024": {
+  "rel_l2": 0.0033071939928244203,
+  "max_abs": 0.1868610382080078,
+  "mean_abs": 0.002381176133492266,
+  "cosine": 0.9999945312338806,
+  "seconds": 0.13124186700224527
+ },
+ "ss_flow": {
+  "rel_l2": 0.23130740019536586,
+  "max_abs": 2.95715069770813,
+  "mean_abs": 0.0599396964643617,
+  "cosine": 0.973275333720511,
+  "seconds": 1.1466263170004822
+ },
+ "shape_flow_lr": {
+  "iou": 1.0,
+  "n_out": 4000,
+  "n_ref": 4000,
+  "rel_l2": 0.11899551080750023,
+  "max_abs": 4.219978213310242,
+  "mean_abs": 0.04904906592696625,
+  "cosine": 0.9929375940638098,
+  "seconds": 9.121876716999395
+ },
+ "shape_flow_hr": {
+  "iou": 1.0,
+  "n_out": 17066,
+  "n_ref": 17066,
+  "rel_l2": 0.1092067881811968,
+  "max_abs": 3.5811784267425537,
+  "mean_abs": 0.056323694606412004,
+  "cosine": 0.994027364908901,
+  "seconds": 20.399156212999515
+ },
+ "tex_flow": {
+  "iou": 1.0,
+  "n_out": 17066,
+  "n_ref": 17066,
+  "rel_l2": 0.013448784040334817,
+  "max_abs": 0.13116490840911865,
+  "mean_abs": 0.010240852643550704,
+  "cosine": 0.9999115923169746,
+  "seconds": 6.914837930999056
+ },
+ "ss_decode": {
+  "rel_l2": 0.0010445061563067353,
+  "max_abs": 2.5658226013183594,
+  "mean_abs": 0.10544393549713504,
+  "cosine": 0.9999994705550762,
+  "seconds": 0.03101582899762434,
+  "occupancy_iou": 0.999890148639679
+ },
+ "shape_upsample": {
+  "iou": 0.9960924826026348,
+  "n_out": 1276609,
+  "n_ref": 1276539,
+  "seconds": 21.12830791200031
+ },
+ "shape_decode": {
+  "vertex_nn_mean_vox": 0.0060231598759141886,
+  "vertex_nn_p99_vox": 0.08267224161708961,
+  "vertex_exact_frac": 0.102655,
+  "chamfer_l1": 0.0003532665494295082,
+  "self_chamfer_l1": 0.00035302493086239835,
+  "hausdorff_95": 0.0005818724767631791,
+  "n_vertices": [
+   6277490,
+   6276821
+  ],
+  "n_faces": [
+   13326660,
+   13309070
+  ],
+  "fscore@0.001": 0.9999224999437456,
+  "fscore@0.002": 0.99999749999375,
+  "fscore@0.005": 1.0,
+  "seconds": 34.863305987000786,
+  "subs_iou": [
+   1.0,
+   0.9999588330543129,
+   0.999895277619032,
+   0.9991914035148721
+  ]
+ },
+ "tex_decode": {
+  "iou": 1.0,
+  "n_out": 6276821,
+  "n_ref": 6276821,
+  "rel_l2": 0.00473516401817117,
+  "max_abs": 0.05480596423149109,
+  "mean_abs": 0.002672533140843261,
+  "cosine": 0.999989698175402,
+  "seconds": 6.4954490330019325
+ }
+}
+== 26717a7dad64_s0
+{
+ "cond_512": {
+  "rel_l2": 0.0030068129228974826,
+  "max_abs": 0.05071234703063965,
+  "mean_abs": 0.002268978180599894,
+  "cosine": 0.999995479538096,
+  "seconds": 0.09178795699699549
+ },
+ "cond_1024": {
+  "rel_l2": 0.0035921470275192767,
+  "max_abs": 0.2177104949951172,
+  "mean_abs": 0.002521855418256048,
+  "cosine": 0.9999935482398978,
+  "seconds": 0.1380905559999519
+ },
+ "ss_flow": {
+  "rel_l2": 0.09205836612772213,
+  "max_abs": 1.3165055513381958,
+  "mean_abs": 0.03363013073218468,
+  "cosine": 0.9957910883083385,
+  "seconds": 1.1444609770005627
+ },
+ "shape_flow_lr": {
+  "iou": 1.0,
+  "n_out": 3700,
+  "n_ref": 3700,
+  "rel_l2": 0.0711962644774869,
+  "max_abs": 1.4302398562431335,
+  "mean_abs": 0.040528478455896244,
+  "cosine": 0.9974682104095026,
+  "seconds": 8.132890236000094
+ },
+ "shape_flow_hr": {
+  "iou": 1.0,
+  "n_out": 14007,
+  "n_ref": 14007,
+  "rel_l2": 0.09376034990180779,
+  "max_abs": 2.476817935705185,
+  "mean_abs": 0.04849935009140813,
+  "cosine": 0.99560084168573,
+  "seconds": 17.374511499998334
+ },
+ "tex_flow": {
+  "iou": 1.0,
+  "n_out": 14007,
+  "n_ref": 14007,
+  "rel_l2": 0.01618449720292312,
+  "max_abs": 0.22204506397247314,
+  "mean_abs": 0.008954025427882858,
+  "cosine": 0.9998733296765572,
+  "seconds": 5.379064785000082
+ },
+ "ss_decode": {
+  "rel_l2": 0.0011953688342632317,
+  "max_abs": 2.7206497192382812,
+  "mean_abs": 0.11509916618683746,
+  "cosine": 0.9999992876632215,
+  "seconds": 0.029378128998359898,
+  "occupancy_iou": 0.9992569088935852
+ },
+ "shape_upsample": {
+  "iou": 0.9883403992359406,
+  "n_out": 865508,
+  "n_ref": 865567,
+  "seconds": 17.722046049999335
+ },
+ "shape_decode": {
+  "vertex_nn_mean_vox": 0.01543263503755386,
+  "vertex_nn_p99_vox": 0.28018863913910413,
+  "vertex_exact_frac": 0.0477525,
+  "chamfer_l1": 0.00031803000699305004,
+  "self_chamfer_l1": 0.00031665599828680077,
+  "hausdorff_95": 0.0005538289673902759,
+  "n_vertices": [
+   3574046,
+   3572481
+  ],
+  "n_faces": [
+   7244978,
+   7236950
+  ],
+  "fscore@0.001": 0.9997549993748469,
+  "fscore@0.002": 0.99999749999375,
+  "fscore@0.005": 1.0,
+  "seconds": 27.08071715099868,
+  "subs_iou": [
+   1.0,
+   0.9999454654523641,
+   0.9996156944817431,
+   0.9967412223246487
+  ]
+ },
+ "tex_decode": {
+  "iou": 1.0,
+  "n_out": 3572481,
+  "n_ref": 3572481,
+  "rel_l2": 0.004419559349893048,
+  "max_abs": 0.022988557815551758,
+  "mean_abs": 0.0026525375808236014,
+  "cosine": 0.9999914200222655,
+  "seconds": 14.971909730000334
+ }
+}
+I0000 00:00:1794292116.704217  324304 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1794292116.704281  324304 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=202230
+num_cache_hits=198492 {98.1%}
+num_compilations=2329
+peak_compilation_memory_bytes=unknown
+

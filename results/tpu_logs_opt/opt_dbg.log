@@ -1,0 +1,154 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794269072.324387  145248 pjrt_api.cc:119] GetPjrtApi was found for TPU at /home/suvaditya/venv/lib/python3.12/site-packages/libtpu/libtpu.so
+[W1110 00:04:33.741682005 env_vars.h:405] Warning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_LAUNCH_BLOCKING environment variable is an experimental feature and may change or be removed without notice. (function operator())
+I0000 00:00:1794269073.348128  145248 device_rt.cc:166] PjRt runtime initialization deferred for tpu
+Successfully renamed PrivateUse1 backend to 'tpu'. Device: device(type='tpu')
+Registered Python module for 'tpu'.
+Device type: tpu, Device index: default
+Initializing TPU distributed runtime
+I0000 00:00:1794269073.350792  145248 libtpu_version.cc:63] Setting libtpu version to: 0.0.51
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/suvaditya/venv/lib/python3.12/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+I0000 00:00:1794269158.304540  145248 pjrt_api.cc:168] The PJRT plugin has PJRT API version 0.116. The framework PJRT API version is 0.116.
+I0000 00:00:1794269159.548245  145248 pjrt_c_api_client.cc:187] PjRtCApiClient created.
+/home/suvaditya/bench/bench/harness.py:305: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> get_device_properties is experimental and subject to change: get_device_properties() is experimental and subject to change without notice.
+  info['tpu'] = str(torch.tpu.get_device_properties())
+[SPARSE] Conv backend: torch; Attention backend: sdpa
+[ATTENTION] Using backend: sdpa
+{
+  "torch": "2.14.1+cpu",
+  "device": "tpu",
+  "python": "3.12.16",
+  "tpu": "_TpuDeviceProperties(name='TPU v6e', total_memory=34359738368, multi_processor_count=1)",
+  "torch_tpu": "0.2.0",
+  "ATTN_BACKEND": "sdpa",
+  "SPARSE_ATTN_BACKEND": "sdpa",
+  "SPARSE_CONV_BACKEND": "torch",
+  "TRELLIS_HALF_DTYPE": null,
+  "TORCH_TPU_DEFER_AND_FUSE": null,
+  "TORCH_CONV_ALGO": null,
+  "TRELLIS_MESH_BACKEND": null,
+  "impl": "port",
+  "pipeline_type": "1024_cascade",
+  "image_dir": "/home/suvaditya/bench/third_party/TRELLIS.2/assets/example_image",
+  "num_images": 8,
+  "image_offset": 1,
+  "images": "5",
+  "seeds": "0",
+  "repeats": 1,
+  "no_warmup": true,
+  "prewarm": 0,
+  "prewarm_offset": 9,
+  "record": 0,
+  "decode_offload": true,
+  "offload_min_tokens": 15000,
+  "matmul_precision": "highest",
+  "out": "results/opt_dbg",
+  "load_seconds": 97.23931528899993,
+  "tier3_cache": "/home/suvaditya/cache_opt"
+}
+I0000 00:00:1794269170.664339  145726 compilation_cache_utils.cc:218] Tier-3 compilation cache root directory: /home/suvaditya/cache_opt
+I0000 00:00:1794269170.664373  145726 tier2_compilation_cache.cc:72] Tier-2 compilation cache is enabled with name 'default' because tier-3 is enabled.
+I0000 00:00:1794269170.664378  145726 tier3_compilation_cache.cc:57] Backup compilation for tier-3 cache read is enabled by default.
+I0000 00:00:1794269170.665215  145814 compilation_cache_utils.cc:99] Tier-2 cache uses TorchTPU binary fingerprint: 757be53b24d75451
+  based on TorchTPU binary version 5 and PjRt version:
+TFRT TPU v6 lite
+Built on Oct 21 2026 06:24:49 (1792589089) cl/1003875606
+C API version: 0.116
+I0000 00:00:1794269170.665340  145814 tier3_compilation_cache.cc:84] Tier-3 compilation cache path for this process: /home/suvaditya/cache_opt/757be53b24d75451
+/home/suvaditya/venv/lib/python3.12/site-packages/torchvision/transforms/_functional_tensor.py:922: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+  if (std == 0).any():
+/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/conv.py:560: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+  return F.conv2d(
+Sampling sparse structure:   0%|          | 0/12 [00:00<?, ?it/s]Sampling sparse structure:   8%|▊         | 1/12 [00:06<01:06,  6.08s/it]Sampling sparse structure:  17%|█▋        | 2/12 [00:13<01:06,  6.68s/it]Sampling sparse structure:  25%|██▌       | 3/12 [00:23<01:14,  8.31s/it]Sampling sparse structure:  33%|███▎      | 4/12 [00:38<01:27, 10.92s/it]Sampling sparse structure:  42%|████▏     | 5/12 [00:57<01:38, 14.05s/it]Sampling sparse structure:  50%|█████     | 6/12 [01:23<01:48, 18.09s/it]Sampling sparse structure:  58%|█████▊    | 7/12 [01:56<01:54, 22.85s/it]Sampling sparse structure:  67%|██████▋   | 8/12 [02:36<01:53, 28.45s/it]W1110 00:09:13.871000 145248 torch/_dynamo/convert_frame.py:2008] [4/512] torch._dynamo hit config.recompile_limit (512)
+W1110 00:09:13.871000 145248 torch/_dynamo/convert_frame.py:2008] [4/512]    function: 'torch_dynamo_resume_in_scaled_dot_product_attention_at_125' (/home/suvaditya/bench/port/trellis2/modules/attention/full_attn.py:125)
+W1110 00:09:13.871000 145248 torch/_dynamo/convert_frame.py:2008] [4/512]    last reason: 4/511: tensor 'k' size mismatch at index 1. expected 1029, actual 4096
+W1110 00:09:13.871000 145248 torch/_dynamo/convert_frame.py:2008] [4/512] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1110 00:09:13.871000 145248 torch/_dynamo/convert_frame.py:2008] [4/512] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Sampling sparse structure:  75%|███████▌  | 9/12 [03:02<01:22, 27.45s/it]Sampling sparse structure:  83%|████████▎ | 10/12 [03:02<00:38, 19.03s/it]Sampling sparse structure:  92%|█████████▏| 11/12 [03:03<00:13, 13.61s/it]Sampling sparse structure: 100%|██████████| 12/12 [03:03<00:00,  9.53s/it]Sampling sparse structure: 100%|██████████| 12/12 [03:03<00:00, 15.33s/it]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:01<00:19,  1.73s/it]Sampling shape SLat:  17%|█▋        | 2/12 [00:02<00:12,  1.21s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:03<00:09,  1.02s/it]Sampling shape SLat:  33%|███▎      | 4/12 [00:04<00:07,  1.07it/s]Sampling shape SLat:  42%|████▏     | 5/12 [00:04<00:06,  1.13it/s]Sampling shape SLat:  50%|█████     | 6/12 [00:05<00:05,  1.17it/s]Sampling shape SLat:  58%|█████▊    | 7/12 [00:06<00:04,  1.20it/s]Sampling shape SLat:  67%|██████▋   | 8/12 [00:07<00:03,  1.22it/s]Sampling shape SLat:  75%|███████▌  | 9/12 [00:08<00:02,  1.22it/s]Sampling shape SLat:  83%|████████▎ | 10/12 [00:09<00:01,  1.15it/s]Sampling shape SLat:  92%|█████████▏| 11/12 [00:09<00:00,  1.38it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:09<00:00,  1.60it/s]Sampling shape SLat: 100%|██████████| 12/12 [00:09<00:00,  1.21it/s]
+Sampling shape SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat:   8%|▊         | 1/12 [00:06<01:16,  6.91s/it]Sampling shape SLat:  17%|█▋        | 2/12 [00:12<01:03,  6.30s/it]Sampling shape SLat:  25%|██▌       | 3/12 [00:18<00:54,  6.10s/it]Sampling shape SLat:  33%|███▎      | 4/12 [00:24<00:47,  5.99s/it]Sampling shape SLat:  42%|████▏     | 5/12 [00:30<00:41,  5.93s/it]Sampling shape SLat:  50%|█████     | 6/12 [00:36<00:35,  5.90s/it]Sampling shape SLat:  58%|█████▊    | 7/12 [00:41<00:29,  5.88s/it]Sampling shape SLat:  67%|██████▋   | 8/12 [00:47<00:23,  5.87s/it]Sampling shape SLat:  75%|███████▌  | 9/12 [00:53<00:17,  5.87s/it]Sampling shape SLat:  83%|████████▎ | 10/12 [00:57<00:10,  5.13s/it]Sampling shape SLat:  92%|█████████▏| 11/12 [01:00<00:04,  4.46s/it]Sampling shape SLat: 100%|██████████| 12/12 [01:03<00:00,  4.00s/it]Sampling shape SLat: 100%|██████████| 12/12 [01:03<00:00,  5.26s/it]
+Sampling texture SLat:   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat:   8%|▊         | 1/12 [00:02<00:32,  2.96s/it]Sampling texture SLat:  17%|█▋        | 2/12 [00:05<00:29,  2.95s/it]Sampling texture SLat:  25%|██▌       | 3/12 [00:08<00:26,  2.95s/it]Sampling texture SLat:  33%|███▎      | 4/12 [00:11<00:23,  2.95s/it]Sampling texture SLat:  42%|████▏     | 5/12 [00:14<00:20,  2.95s/it]Sampling texture SLat:  50%|█████     | 6/12 [00:17<00:17,  2.95s/it]Sampling texture SLat:  58%|█████▊    | 7/12 [00:20<00:14,  2.94s/it]Sampling texture SLat:  67%|██████▋   | 8/12 [00:23<00:11,  2.95s/it]Sampling texture SLat:  75%|███████▌  | 9/12 [00:26<00:08,  2.95s/it]Sampling texture SLat:  83%|████████▎ | 10/12 [00:29<00:05,  2.95s/it]Sampling texture SLat:  92%|█████████▏| 11/12 [00:32<00:02,  2.95s/it]Sampling texture SLat: 100%|██████████| 12/12 [00:35<00:00,  2.95s/it]Sampling texture SLat: 100%|██████████| 12/12 [00:35<00:00,  2.95s/it]
+E0000 00:00:1794269500.845675  145727 materialize.cc:583] [MaterializationWorker] ExecutionTask failed: RESOURCE_EXHAUSTED: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.94G free, 0B reserved, and 14.94G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+=== Source Location Trace: === 
+csrc/common/status_builder.cc:99
+
+Traceback (most recent call last):
+  File "/home/suvaditya/bench/bench/run_bench.py", line 150, in <module>
+    main()
+  File "/home/suvaditya/bench/bench/run_bench.py", line 140, in main
+    stages, stats = run_once(img_path, seed, record=rec)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/run_bench.py", line 97, in run_once
+    meshes = pipe.run(img, seed=seed, preprocess_image=False, pipeline_type=args.pipeline_type)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 599, in run
+    out_mesh = self.decode_latent(shape_slat, tex_slat, res)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 270, in decode_latent
+    out = orig(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 471, in decode_latent
+    meshes, subs = self.decode_shape_slat(shape_slat, resolution)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/pipelines/trellis2_image_to_3d.py", line 386, in decode_shape_slat
+    ret = self.models['shape_slat_decoder'](slat, return_subs=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/bench/harness.py", line 193, in wrapped
+    out = fn(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/models/sc_vaes/fdg_vae.py", line 101, in forward
+    decoded = super().forward(x, _keep_padded=True, **kwargs)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 498, in forward
+    h, sub = block(h)
+             ^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 264, in forward
+    return self._forward(x, subdiv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/models/sc_vaes/sparse_unet_vae.py", line 249, in _forward
+    h = self.updown(h, subdiv_binarized)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/modules/sparse/spatial/spatial2channel.py", line 100, in forward
+    new_feats = chunked_index_select(x_feats, idx * self.factor ** DIM + subidx)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/suvaditya/bench/port/trellis2/utils/tensor_ops.py", line 53, in chunked_index_select
+    outs.append(src.index_select(0, pad_rows(idx[s:e], chunk))[:e - s])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: failed to enqueue execution for task_name=anonymous: failed to run executable -- the XLA compiler failed with: e0101: RuntimeProgramAllocationFailure:
+Error loading program 'tt_jit_index_select': Attempting to reserve 15.27G at the bottom of memory. That was not possible. There are 14.94G free, 0B reserved, and 14.94G reservable.
+See https://openxla.org/xla/errors/error_0101 for more details
+I0000 00:00:1794269535.540913  145248 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1794269535.541070  145248 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=54826
+num_cache_hits=53634 {97.8%}
+num_compilations=845
+peak_compilation_memory_bytes=unknown
+
