@@ -91,21 +91,24 @@ def flexible_dual_grid_to_mesh(
     # hashmap lookups. Here: look up every (axis, corner) offset for all voxels (unique, sorted
     # gather indices -- the fast case on TPU), then pick the intersected (voxel, axis) pairs with a
     # 1-D nonzero over the flattened [N, 3] mask (same row-major order as upstream).
-    sel = intersected_flag.reshape(-1).nonzero()[:, 0]
-    M = sel.shape[0]
-    if n_real is not None and BK.ENABLED:
-        sel, M = BK.pad_index(sel, n_real * 3)      # padded entries: a padding voxel, masked below
+    bucketed = n_real is not None and BK.ENABLED
+    if bucketed:
+        # static-length selection; padded entries point at the last (padding) voxel and are masked below
+        sel, M = BK.static_nonzero(intersected_flag.reshape(-1), (N - 1) * 3)
+    else:
+        sel = intersected_flag.reshape(-1).nonzero()[:, 0]
+        M = sel.shape[0]
     offs = [tuple(_EDGE_NEIGHBOR_VOXEL_OFFSET[a][j]) for j in range(4) for a in range(3)]
     looked = table.lookup_many(offs).view(4, 3 * N)                                         # [corner, axis*N + v]
     sel_am = (sel % 3) * N + torch.div(sel, 3, rounding_mode='floor')                        # (v, a) -> a*N + v
     corner_idx = [gather(looked[j], sel_am) for j in range(4)]                               # [M] each
     valid = (corner_idx[0] != N) & (corner_idx[1] != N) & (corner_idx[2] != N) & (corner_idx[3] != N)
-    if sel.shape[0] != M:
-        valid = valid & (torch.arange(sel.shape[0], device=device) < M)
-    keep = valid.nonzero()[:, 0]
-    L = keep.shape[0]
-    if n_real is not None and BK.ENABLED:
-        keep, L = BK.pad_index(keep, 0)              # padded quads are dropped from the output below
+    if bucketed:
+        valid = valid & BK.real_mask(sel.shape[0], torch.tensor(M, device=device))
+        keep, L = BK.static_nonzero(valid, 0)          # padded quads are dropped from the output below
+    else:
+        keep = valid.nonzero()[:, 0]
+        L = keep.shape[0]
     q = [gather(ci, keep).clamp(max=N - 1) for ci in corner_idx]   # clamp only affects padded entries                                              # 4 x (L,)
 
     vs = voxel_size.float()

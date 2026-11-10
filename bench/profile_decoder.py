@@ -20,6 +20,7 @@ def main():
     ap.add_argument('--record', required=True)
     ap.add_argument('--which', default='shape_decode', choices=['shape_decode', 'tex_decode', 'shape_upsample'])
     ap.add_argument('--runs', type=int, default=2)
+    ap.add_argument('--drop-frac', type=float, default=0.0, help='after the first run, drop this fraction of input voxels (new exact sizes, same buckets)')
     args = ap.parse_args()
 
     import torch
@@ -44,16 +45,20 @@ def main():
 
     T = defaultdict(float)
     N = defaultdict(int)
+    C = defaultdict(int)          # new compiled programs per category
+    misses = lambda: int(torch.tpu._get_cache_misses()) if args.device.startswith('tpu') else 0
 
     def timed(cat, fn):
         @functools.wraps(fn)
         def w(*a, **k):
             H.sync(args.device)
+            m0 = misses()
             t0 = time.perf_counter()
             out = fn(*a, **k)
             H.sync(args.device)
             T[cat] += time.perf_counter() - t0
             N[cat] += 1
+            C[cat] += misses() - m0
             return out
         return w
 
@@ -82,7 +87,12 @@ def main():
 
     with torch.inference_mode():
         for r in range(args.runs):
-            T.clear(); N.clear()
+            if r == 1 and args.drop_frac > 0:
+                keep = torch.rand(x.coords.shape[0], device=x.coords.device) >= args.drop_frac
+                keep_idx = keep.nonzero()[:, 0]
+                x = SparseTensor(x.feats.index_select(0, keep_idx), x.coords.index_select(0, keep_idx))
+            T.clear(); N.clear(); C.clear()
+            m_run = misses()
             H.sync(args.device)
             t0 = time.perf_counter()
             if args.which == 'shape_upsample':
@@ -91,9 +101,9 @@ def main():
                 model(x, **kw)
             H.sync(args.device)
             total = time.perf_counter() - t0
-            print(f'== run {r}: total {total:.2f}s  (input tokens {x.coords.shape[0]})')
+            print(f'== run {r}: total {total:.2f}s  (input tokens {x.coords.shape[0]})  new programs: {misses() - m_run}')
             for k in sorted(T, key=T.get, reverse=True):
-                print(f'  {k:22s} {T[k]:9.2f}s  calls={N[k]}')
+                print(f'  {k:22s} {T[k]:9.2f}s  calls={N[k]}  new_programs={C[k]}')
             if r == args.runs - 1:
                 agg = {}
                 for n, ci, co, dt_, sec in calls:

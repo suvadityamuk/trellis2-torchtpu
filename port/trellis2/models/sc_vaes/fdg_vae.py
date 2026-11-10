@@ -103,7 +103,7 @@ class FlexiDualGridVaeDecoder(SparseUnetVaeDecoder):
             h = out_list[0]
             nr = BK.n_real(h)
             vertices = (1 + 2 * self.voxel_margin) * F.sigmoid(h.feats[..., 0:3]) - self.voxel_margin
-            real = (torch.arange(h.feats.shape[0], device=h.feats.device) < nr).unsqueeze(1)
+            real = BK.real_mask(h.feats.shape[0], torch.tensor(nr, device=h.feats.device)).unsqueeze(1)
             intersected = (h.feats[..., 3:6] > 0) & real
             quad_lerp = F.softplus(h.feats[..., 6:7])
             mesh = [Mesh(*flexible_dual_grid_to_mesh(

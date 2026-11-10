@@ -48,8 +48,8 @@ def main():
     runs = {
         'a100_upstream': ('a100_v1/upstream/runs.jsonl', 'A100 · original', 2.50),
         'a100_port': ('a100_v1/port_final/runs.jsonl', 'A100 · port', 2.50),
-        'tpu_port': ('tpu_v1/runs.jsonl', 'TPU v6e · port', 2.70),
-        'tpu_tuned': ('tpu_tuned/runs.jsonl', 'TPU v6e · port, tuned', 2.70),
+        'tpu_port': ('tpu_v1/runs.jsonl', 'TPU v6e · initial port', 2.70),
+        'tpu_opt': ('tpu_opt/runs.jsonl', 'TPU v6e · optimized', 2.70),
     }
     data = {'platforms': {}, 'parity': {}, 'meta': {}}
     for key, (path, label, price) in runs.items():
@@ -76,6 +76,13 @@ def main():
     data['parity']['a100_port'] = (load('a100_v1/parity_port_cuda.json') or {}).get('results')
     data['parity']['tpu_port'] = (load('tpu_v1/parity_tpu.json') or {}).get('results')
     data['parity']['tpu_highest'] = (load('tpu_highest/parity_tpu_highest.json') or {}).get('results')
+    data['parity']['tpu_opt'] = (load('tpu_opt/parity_tpu_opt.json') or {}).get('results')
+    pw = load('tpu_opt/prewarm.jsonl')
+    if pw:
+        data['prewarm'] = [{'order': r['order'], 'image': r['image'][:12], 'total': r['stages']['total'],
+                            'comparable': sum(r['stages'].get(k, 0.0) for k in COMPARABLE),
+                            'compiles': r.get('compile_cache_misses'), 'tokens': r.get('hr_tokens')} for r in pw]
+    data['initial_check'] = per_image(load('initial_check/runs.jsonl') or []) if load('initial_check/runs.jsonl') else None
     hp = load('tpu_highest/runs.jsonl')
     if hp:
         data['precision_cost'] = {'highest': per_image(hp)}
@@ -86,6 +93,7 @@ def main():
     }
     data['meta'] = {
         'tpu_env': load('tpu_v1/env.json'), 'gpu_env': load('a100_v1/upstream/env.json'),
+        'tpu_opt_env': load('tpu_opt/env.json'),
     }
 
     os.makedirs(os.path.join(ROOT, 'report'), exist_ok=True)

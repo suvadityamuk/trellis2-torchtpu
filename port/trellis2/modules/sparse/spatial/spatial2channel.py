@@ -80,12 +80,13 @@ class SparseChannel2Spatial(nn.Module):
                 # parent/child directly; repeat_interleave and 2-D nonzero are very slow on TPU.
                 nr = BK.n_real(x) if BK.ENABLED else None
                 if nr is not None:
-                    # bucketed decoder: padding rows never subdivide
-                    sub = sub & (torch.arange(sub.shape[0], device=sub.device) < nr).unsqueeze(1)
-                flat = sub.reshape(-1).nonzero()[:, 0]
-                if nr is not None:
-                    # pad the children list to a bucket with dummy children of the first padding row
-                    flat, n_children = BK.pad_index(flat, nr * self.factor ** DIM)
+                    # bucketed decoder: padding rows never subdivide (real count as a device scalar, so it
+                    # is not compiled into the program)
+                    sub = sub & BK.real_mask(sub.shape[0], torch.tensor(nr, device=sub.device)).unsqueeze(1)
+                    # static-length children list; padding entries are children of the last (padding) row
+                    flat, n_children = BK.static_nonzero(sub.reshape(-1), (sub.shape[0] - 1) * self.factor ** DIM)
+                else:
+                    flat = sub.reshape(-1).nonzero()[:, 0]
                 idx = torch.div(flat, self.factor ** DIM, rounding_mode='floor')
                 subidx = flat - idx * self.factor ** DIM
                 new_coords = chunked_index_select(x.coords, idx)

@@ -69,3 +69,27 @@ def pad_index(idx: torch.Tensor, fill: int):
     """Pad a 1-D index tensor (e.g. a nonzero result) to bucket(len); returns (padded, real_len)."""
     n = idx.shape[0]
     return pad_rows_to(idx, bucket(n), fill), n
+
+
+def static_nonzero(mask: torch.Tensor, fill: int):
+    """
+    1-D nonzero with a bucketed, static output length: returns (idx [bucket(count)], count).
+    idx[:count] equals mask.nonzero()[:, 0]; the remaining entries are `fill`.
+    torch.nonzero's exact-length output would flow into every downstream op and force large programs
+    to recompile for each new asset; here only the scalar count crosses to the host. Implemented with a
+    static-shape sort (fast on TPU), not a scatter with duplicate indices. `fill` must be static
+    (e.g. derived from the bucketed size), never from the real count.
+    """
+    M = mask.shape[0]
+    count = int(mask.sum())
+    B = bucket(count)
+    ar = torch.arange(max(M, B), device=mask.device)
+    m = pad_rows_to(mask, ar.shape[0], False)
+    keys = torch.where(m, ar, ar + max(M, B))
+    s = torch.sort(keys)[0][:B]
+    return torch.where(s < max(M, B), s, torch.full_like(s, fill)), count
+
+
+def real_mask(n: int, n_real) -> torch.Tensor:
+    """Device bool mask of the first n_real rows out of n (n_real as a device scalar avoids baking it in)."""
+    return torch.arange(n, device=n_real.device) < n_real
