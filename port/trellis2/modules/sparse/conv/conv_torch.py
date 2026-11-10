@@ -25,7 +25,9 @@ TORCH_CONV_ALGO = os.environ.get('TORCH_CONV_ALGO', 'loop')
 # Rows per chunk. On TPU a gather costs ~O(table size) regardless of rows gathered, so small
 # chunks multiply the cost (1M-row chunks: 25.6 s vs 0.9 s unchunked for one conv at 14.8M
 # voxels); chunking only exists as a memory bound for extreme inputs.
-TORCH_CONV_CHUNK = int(os.environ.get('TORCH_CONV_CHUNK', 1 << 24))
+# 32M rows: bucketed decoders exceed 16M voxels at the largest assets, and a chunk split pads the
+# remainder to a full chunk (2x work at the final level).
+TORCH_CONV_CHUNK = int(os.environ.get('TORCH_CONV_CHUNK', 1 << 25))
 
 
 def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, dilation=1, padding=None, bias=True, indice_key=None):

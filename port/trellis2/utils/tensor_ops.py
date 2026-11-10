@@ -25,7 +25,9 @@ def unique_rows(coords: torch.Tensor) -> torch.Tensor:
 
 
 # Rows per chunk for very large gathers (memory bound only; see TORCH_CONV_CHUNK on why chunks are costly).
-ROW_CHUNK = int(os.environ.get('TRELLIS_ROW_CHUNK', 1 << 24))
+# 4M rows: a single 16M-row gather program reserves ~15 GB of scratch on TPU (failed at the largest
+# assets); gather time depends mostly on the source table size, so smaller chunks cost little time.
+ROW_CHUNK = int(os.environ.get('TRELLIS_ROW_CHUNK', 1 << 22))
 
 
 def row_chunks(n: int, chunk: int = None):
