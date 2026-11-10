@@ -125,7 +125,9 @@ def main():
         x0 = D(s['args'][0])
         (meshes, subs), dt = timed(lambda: dec(x0, **s['kwargs']))
         ref_mesh, ref_subs = s['out'][0][0], s['out'][1]
-        r['shape_decode'] = MX.mesh_distance(meshes[0].vertices.cpu().numpy(), meshes[0].faces.cpu().numpy(),
+        # flatten before the host copy: a narrow [N, 3] tensor is lane-padded on TPU (29.7M faces -> >21 GB copy)
+        to_np3 = lambda t: t.reshape(-1).cpu().reshape(-1, 3).numpy()
+        r['shape_decode'] = MX.mesh_distance(to_np3(meshes[0].vertices), to_np3(meshes[0].faces),
                                              ref_mesh['vertices'].numpy(), ref_mesh['faces'].numpy())
         r['shape_decode']['seconds'] = dt
         r['shape_decode']['subs_iou'] = [MX.coord_iou(o.coords.cpu(), rr['coords'])['iou'] for o, rr in zip(subs, ref_subs)]
@@ -142,6 +144,8 @@ def main():
             pipe.image_cond_model.to(dev)
         results[name] = r
         print(json.dumps(r, indent=1, default=float), flush=True)
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)       # save after every record
+        json.dump({'env': H.env_info(args.device), 'results': results}, open(args.out, 'w'), indent=2, default=float)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     json.dump({'env': H.env_info(args.device), 'results': results}, open(args.out, 'w'), indent=2, default=float)
