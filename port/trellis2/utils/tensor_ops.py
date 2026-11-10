@@ -226,7 +226,8 @@ class NeighborTable:
         if BK.ENABLED:
             # static-length insertion list: padded entries write into the junk brick (never read)
             pos_all = torch.cat([pos_all, pos_all.new_full((1,), self.num_bricks * vol)])
-            keep, _ = BK.static_nonzero(torch.cat(masks), pos_all.shape[0] - 1)
+            per_offset = [m for slab in masks for m in slab.view(-1, N).unbind(0)]     # 27 masks of N
+            keep = BK.static_nonzero_concat(per_offset, pos_all.shape[0] - 1)
         else:
             keep = torch.cat(masks).nonzero()[:, 0]
         rows_sorted = order.index_select(0, (keep % N).int()) if N else order

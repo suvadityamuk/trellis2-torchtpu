@@ -83,11 +83,26 @@ def static_nonzero(mask: torch.Tensor, fill: int):
     M = mask.shape[0]
     count = int(mask.sum())
     B = bucket(count)
-    ar = torch.arange(max(M, B), device=mask.device)
-    m = pad_rows_to(mask, ar.shape[0], False)
-    keys = torch.where(m, ar, ar + max(M, B))
+    L = max(M, B)
+    dt = torch.int32 if 2 * L < 2**31 else torch.long      # int32 keys: half the sort's memory
+    ar = torch.arange(L, device=mask.device, dtype=dt)
+    m = pad_rows_to(mask, L, False)
+    keys = torch.where(m, ar, ar + L)
     s = torch.sort(keys)[0][:B]
-    return torch.where(s < max(M, B), s, torch.full_like(s, fill)), count
+    return torch.where(s < L, s, torch.full_like(s, fill)).long(), count
+
+
+def static_nonzero_concat(masks, fill: int):
+    """
+    Static-length nonzero over the concatenation of several equal-length masks, compacted mask by mask
+    (bounded sort size: one sort over 27 x 20M entries needed ~9 GB of program scratch). Returns indices
+    into the concatenation; fill entries may appear between masks, so use only where order is irrelevant.
+    """
+    outs, n = [], masks[0].shape[0]
+    for j, m in enumerate(masks):
+        idx, c = static_nonzero(m, -1)
+        outs.append(torch.where(idx >= 0, idx + j * n, torch.full_like(idx, fill)))
+    return torch.cat(outs)
 
 
 def real_mask(n: int, n_real) -> torch.Tensor:
