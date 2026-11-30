@@ -1,0 +1,34 @@
+{
+  "source": "trellis2-torchtpu-fable52, results/samples_raw/samples_now, sample 0",
+  "accelerator": "GCP TPU v6e",
+  "pipeline": "1024 cascade",
+  "sample": {
+    "tag": "SAMPLE",
+    "index": 0,
+    "image": "0a34fae7ba57cb8870df5325b9c30ea474def1b0913c19c596655b85a79fdee4.webp",
+    "seed": 42,
+    "slat_tokens": 13340,
+    "voxels": 5680654,
+    "vertices": 5680654,
+    "faces": 11351150,
+    "textured_vertex_fraction": 0.9997
+  },
+  "views": [
+    {
+      "source": "sample0_view0.png",
+      "sha256": "3083d017967352035dec1bdc2e8f79e12057ae06d8f7fda57b01cfbf78b45f19",
+      "yaw_degrees": 35,
+      "pitch_degrees": 20
+    },
+    {
+      "source": "sample0_view1.png",
+      "sha256": "a5436391c03a1ef3ccfafa110b2a8faccb67acff9ee8e33d4f2dc3c163cd877c",
+      "yaw_degrees": 215,
+      "pitch_degrees": 20
+    }
+  ],
+  "media": {
+    "hero.gif": "646d6fff6f7b7ba34e35e5c964c08063ed089beded2881c174556526bd1e8d4b",
+    "hero.mp4": "bc6efd2a53a52b96f261d1a975f5712d579a82f4dd5ae11ade012de79d4d85cf"
+  }
+}
