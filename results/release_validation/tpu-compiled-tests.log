@@ -1,0 +1,22 @@
+...............ssss.........                                             [100%]
+=============================== warnings summary ===============================
+tests/test_port_kernels.py::test_conv_matches_dense_conv3d
+  /home/suvaditya/bench/tests/../port/trellis2/utils/tensor_ops.py:279: UserWarning: <TorchTpu/ApiStage/ExperimentalApi/> the TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT environment variable is an experimental feature and may change or be removed without notice. (Triggered internally at ./csrc/common/env_vars.h:405.)
+    return (tuple(c.shape), int(c.sum()), int((c * w).sum()))
+
+tests/test_port_kernels.py::test_conv_matches_dense_conv3d
+  /home/suvaditya/bench/tests/../port/trellis2/modules/sparse/conv/conv_torch.py:104: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+    y = g @ wk_all.index_select(0, kt).view(Ci, Co)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_port_vs_cuda.py:29: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:50: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:65: needs CUDA
+24 passed, 4 skipped, 2 warnings in 405.22s (0:06:45)
+I0000 00:00:1796014751.976216   38227 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1796014751.976254   38227 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=31787
+num_cache_hits=24425 {76.8%}
+num_compilations=7362
+peak_compilation_memory_bytes=unknown
+

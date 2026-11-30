@@ -81,3 +81,21 @@ def mesh_distance(v1, f1, v2, f2, n: int = 200_000, thresholds=(0.001, 0.002, 0.
         p, r = (d12 < t).mean(), (d21 < t).mean()
         res[f'fscore@{t}'] = 2 * p * r / max(p + r, 1e-12)
     return res
+
+
+def final_asset(mesh, reference, *, hole_filling=False):
+    """Match CUDA hole-filling policy when comparing outputs on the 1024 grid."""
+    ref_mesh = (reference['final_mesh'] if hole_filling
+                else reference['shape_decode']['out'][0][0])
+    ref_tex = reference['final_tex']
+
+    def host_rows(t):
+        # A flat transfer avoids TPU lane padding on narrow multi-million-row tensors.
+        return t.detach().reshape(-1).cpu().reshape(t.shape)
+
+    return {
+        'geometry': mesh_distance(host_rows(mesh.vertices).numpy(), host_rows(mesh.faces).numpy(),
+                                  ref_mesh['vertices'].numpy(), ref_mesh['faces'].numpy()),
+        'texture': sparse_feats_on_common(host_rows(mesh.coords), host_rows(mesh.attrs).float(),
+                                          ref_tex['coords'], ref_tex['attrs'].float()),
+    }

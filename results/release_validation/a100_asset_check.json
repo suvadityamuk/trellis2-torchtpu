@@ -1,0 +1,447 @@
+{
+  "source": "Archived a100_v1/port and a100_v1/upstream final meshes after hole filling and final texture voxels",
+  "results": {
+    "0e4984a9b376_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 5.440998234153147,
+          "vertex_nn_p99_vox": 21.472912477136017,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.0052267882176023255,
+          "self_chamfer_l1": 0.0003346064875657945,
+          "hausdorff_95": 0.015224506529829415,
+          "n_vertices": [
+            8547153,
+            9066451
+          ],
+          "n_faces": [
+            17476638,
+            18815404
+          ],
+          "fscore@0.001": 0.17240947780451735,
+          "fscore@0.002": 0.32224900443747967,
+          "fscore@0.005": 0.6009666589015396
+        },
+        "texture": {
+          "iou": 0.07130348188172013,
+          "n_out": 8521751,
+          "n_ref": 9039331,
+          "rel_l2": 0.095886057775877,
+          "max_abs": 0.5139714181423187,
+          "mean_abs": 0.034436577560077064,
+          "cosine": 0.9953946155957858
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 4219,
+          "union_coords": 4275,
+          "identical_noise_vectors_on_common_coords": 279
+        },
+        "shape_flow_hr": {
+          "common_coords": 16032,
+          "union_coords": 25596,
+          "identical_noise_vectors_on_common_coords": 82
+        },
+        "tex_flow": {
+          "common_coords": 16032,
+          "union_coords": 25596,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "0f168a4b1b6e_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 3.0558583735805462,
+          "vertex_nn_p99_vox": 19.165745244076177,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.0030429861414993237,
+          "self_chamfer_l1": 0.0003599090884036416,
+          "hausdorff_95": 0.010368874077784683,
+          "n_vertices": [
+            6288847,
+            6458156
+          ],
+          "n_faces": [
+            12756172,
+            13105596
+          ],
+          "fscore@0.001": 0.3021798846761584,
+          "fscore@0.002": 0.5259963359141441,
+          "fscore@0.005": 0.8379610080014798
+        },
+        "texture": {
+          "iou": 0.10965232676137696,
+          "n_out": 6278911,
+          "n_ref": 6445986,
+          "rel_l2": 0.15928707839866446,
+          "max_abs": 0.9287504255771637,
+          "mean_abs": 0.05991855216410918,
+          "cosine": 0.9872823817339634
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 3840,
+          "union_coords": 3851,
+          "identical_noise_vectors_on_common_coords": 155
+        },
+        "shape_flow_hr": {
+          "common_coords": 16008,
+          "union_coords": 20151,
+          "identical_noise_vectors_on_common_coords": 0
+        },
+        "tex_flow": {
+          "common_coords": 16008,
+          "union_coords": 20151,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "130c2b18f165_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 7.398487412941915,
+          "vertex_nn_p99_vox": 29.849239028966604,
+          "vertex_exact_frac": 2.5e-06,
+          "chamfer_l1": 0.007157875855674926,
+          "self_chamfer_l1": 0.00034841968697937984,
+          "hausdorff_95": 0.02035199145660262,
+          "n_vertices": [
+            1515354,
+            1194528
+          ],
+          "n_faces": [
+            2877622,
+            2221206
+          ],
+          "fscore@0.001": 0.11765104998434728,
+          "fscore@0.002": 0.23498969005150108,
+          "fscore@0.005": 0.4804114427224137
+        },
+        "texture": {
+          "iou": 0.04421769632738777,
+          "n_out": 1503285,
+          "n_ref": 1183791,
+          "rel_l2": 0.31448358463723775,
+          "max_abs": 0.997753918170929,
+          "mean_abs": 0.14655682966989425,
+          "cosine": 0.9559130346137854
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 1379,
+          "union_coords": 1653,
+          "identical_noise_vectors_on_common_coords": 21
+        },
+        "shape_flow_hr": {
+          "common_coords": 3829,
+          "union_coords": 8165,
+          "identical_noise_vectors_on_common_coords": 0
+        },
+        "tex_flow": {
+          "common_coords": 3829,
+          "union_coords": 8165,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "154c88671d9e_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 3.064674629496577,
+          "vertex_nn_p99_vox": 14.794688685957347,
+          "vertex_exact_frac": 1e-05,
+          "chamfer_l1": 0.002967347913742655,
+          "self_chamfer_l1": 0.0003014572765714278,
+          "hausdorff_95": 0.008911425643719334,
+          "n_vertices": [
+            3461765,
+            4089620
+          ],
+          "n_faces": [
+            7565758,
+            9612240
+          ],
+          "fscore@0.001": 0.29055217663015487,
+          "fscore@0.002": 0.4978009622158663,
+          "fscore@0.005": 0.8189999129468646
+        },
+        "texture": {
+          "iou": 0.14782421192422227,
+          "n_out": 3456934,
+          "n_ref": 4085971,
+          "rel_l2": 0.18913506679947148,
+          "max_abs": 0.8765294551849365,
+          "mean_abs": 0.07661031190719256,
+          "cosine": 0.9835243200074555
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 2777,
+          "union_coords": 2803,
+          "identical_noise_vectors_on_common_coords": 578
+        },
+        "shape_flow_hr": {
+          "common_coords": 9814,
+          "union_coords": 12603,
+          "identical_noise_vectors_on_common_coords": 124
+        },
+        "tex_flow": {
+          "common_coords": 9814,
+          "union_coords": 12603,
+          "identical_noise_vectors_on_common_coords": 54
+        }
+      }
+    },
+    "1c359e94f2d6_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 3.9196924093170225,
+          "vertex_nn_p99_vox": 28.829630768162872,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.0038654097376076895,
+          "self_chamfer_l1": 0.00036908450935908805,
+          "hausdorff_95": 0.015527989076165169,
+          "n_vertices": [
+            15262074,
+            14783601
+          ],
+          "n_faces": [
+            30755510,
+            29781478
+          ],
+          "fscore@0.001": 0.22292747305738414,
+          "fscore@0.002": 0.469003589047368,
+          "fscore@0.005": 0.7706649332537655
+        },
+        "texture": {
+          "iou": 0.07123296148860381,
+          "n_out": 15247060,
+          "n_ref": 14767766,
+          "rel_l2": 0.2784657463705134,
+          "max_abs": 1.0341391563415527,
+          "mean_abs": 0.09438181349641338,
+          "cosine": 0.960536211164774
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 8067,
+          "union_coords": 8114,
+          "identical_noise_vectors_on_common_coords": 44
+        },
+        "shape_flow_hr": {
+          "common_coords": 33829,
+          "union_coords": 45813,
+          "identical_noise_vectors_on_common_coords": 11
+        },
+        "tex_flow": {
+          "common_coords": 33829,
+          "union_coords": 45813,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "22a868bac8e6_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 4.7056956598377475,
+          "vertex_nn_p99_vox": 22.96630879139235,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.00452808870469062,
+          "self_chamfer_l1": 0.0003487201458578159,
+          "hausdorff_95": 0.0138531175531809,
+          "n_vertices": [
+            17293476,
+            16138070
+          ],
+          "n_faces": [
+            35201366,
+            32683416
+          ],
+          "fscore@0.001": 0.14822910218805838,
+          "fscore@0.002": 0.28425850574813666,
+          "fscore@0.005": 0.6526659520372491
+        },
+        "texture": {
+          "iou": 0.057765396014346486,
+          "n_out": 17262039,
+          "n_ref": 16106646,
+          "rel_l2": 0.13664461967881542,
+          "max_abs": 0.8097588121891022,
+          "mean_abs": 0.050140405910016485,
+          "cosine": 0.9906414051781549
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 9503,
+          "union_coords": 9601,
+          "identical_noise_vectors_on_common_coords": 709
+        },
+        "shape_flow_hr": {
+          "common_coords": 40595,
+          "union_coords": 54276,
+          "identical_noise_vectors_on_common_coords": 40
+        },
+        "tex_flow": {
+          "common_coords": 40595,
+          "union_coords": 54276,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "25d412fe36aa_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 2.9549900542478653,
+          "vertex_nn_p99_vox": 17.26922112204455,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.0028068804671174544,
+          "self_chamfer_l1": 0.0003527976026722976,
+          "hausdorff_95": 0.008453285798091917,
+          "n_vertices": [
+            5785174,
+            6284053
+          ],
+          "n_faces": [
+            12107260,
+            13356968
+          ],
+          "fscore@0.001": 0.3067306466824663,
+          "fscore@0.002": 0.5331686096815131,
+          "fscore@0.005": 0.8483416066145704
+        },
+        "texture": {
+          "iou": 0.10942768736113971,
+          "n_out": 5777873,
+          "n_ref": 6276821,
+          "rel_l2": 0.2505084315176731,
+          "max_abs": 1.0640625953674316,
+          "mean_abs": 0.09865050736032031,
+          "cosine": 0.9687910929055412
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 3946,
+          "union_coords": 4018,
+          "identical_noise_vectors_on_common_coords": 178
+        },
+        "shape_flow_hr": {
+          "common_coords": 15220,
+          "union_coords": 19046,
+          "identical_noise_vectors_on_common_coords": 144
+        },
+        "tex_flow": {
+          "common_coords": 15220,
+          "union_coords": 19046,
+          "identical_noise_vectors_on_common_coords": 0
+        }
+      }
+    },
+    "26717a7dad64_s0": {
+      "metrics": {
+        "geometry": {
+          "vertex_nn_mean_vox": 3.8621441055954113,
+          "vertex_nn_p99_vox": 18.211333234057943,
+          "vertex_exact_frac": 0.0,
+          "chamfer_l1": 0.0036230225550603055,
+          "self_chamfer_l1": 0.0003163713844402465,
+          "hausdorff_95": 0.010938855674715987,
+          "n_vertices": [
+            3584920,
+            3596673
+          ],
+          "n_faces": [
+            7766534,
+            7392356
+          ],
+          "fscore@0.001": 0.22422241054613937,
+          "fscore@0.002": 0.42023450807487395,
+          "fscore@0.005": 0.7598658150933219
+        },
+        "texture": {
+          "iou": 0.10979956260061056,
+          "n_out": 3564347,
+          "n_ref": 3572481,
+          "rel_l2": 0.07141687528392872,
+          "max_abs": 0.6869850754737854,
+          "mean_abs": 0.02758636841487816,
+          "cosine": 0.9974564188155132
+        }
+      },
+      "passed": false,
+      "sampling_inputs": {
+        "identical_initial_dense_noise": true,
+        "shape_flow_lr": {
+          "common_coords": 3672,
+          "union_coords": 3733,
+          "identical_noise_vectors_on_common_coords": 177
+        },
+        "shape_flow_hr": {
+          "common_coords": 11302,
+          "union_coords": 16713,
+          "identical_noise_vectors_on_common_coords": 45
+        },
+        "tex_flow": {
+          "common_coords": 11302,
+          "union_coords": 16713,
+          "identical_noise_vectors_on_common_coords": 23
+        }
+      }
+    }
+  },
+  "upstream_self_check": {
+    "record": "130c2b18f165_s0",
+    "passed": true,
+    "metrics": {
+      "geometry": {
+        "vertex_nn_mean_vox": 0.0,
+        "vertex_nn_p99_vox": 0.0,
+        "vertex_exact_frac": 1.0,
+        "chamfer_l1": 0.00034826528048182055,
+        "self_chamfer_l1": 0.00034826528048182055,
+        "hausdorff_95": 0.0006135260078645317,
+        "n_vertices": [
+          1183791,
+          1183791
+        ],
+        "n_faces": [
+          2145472,
+          2145472
+        ],
+        "fscore@0.001": 0.99984,
+        "fscore@0.002": 1.0,
+        "fscore@0.005": 1.0
+      },
+      "texture": {
+        "iou": 1.0,
+        "n_out": 1183791,
+        "n_ref": 1183791,
+        "rel_l2": 0.0,
+        "max_abs": 0.0,
+        "mean_abs": 0.0,
+        "cosine": 0.9999999999996109
+      }
+    }
+  }
+}

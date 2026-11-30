@@ -128,8 +128,6 @@ class _Prep:
         self.phases = phases
 
 
-_PREP_CACHE = {}
-
 
 def fast_forward(model, x, t, cond, concat_cond=None):
     from ..modules import sparse as sp
@@ -145,11 +143,13 @@ def fast_forward(model, x, t, cond, concat_cond=None):
     cond = manual_cast(cond, model.dtype)
     assert model.share_mod and model.pe_mode == 'rope' and model.qk_rms_norm and model.qk_rms_norm_cross
 
-    key = (id(h.coords), h.coords.shape[0])
-    prep = _PREP_CACHE.get(key)
-    if prep is None:
-        _PREP_CACHE.clear()
-        prep = _PREP_CACHE[key] = _Prep(model, h)
+    # Feature replacements share the spatial cache. Coordinate replacements may share it too.
+    entry = h.get_spatial_cache('flow_fast_prep')
+    if entry is None or entry[0] is not h.coords or entry[1] is not model or entry[2] != model.dtype:
+        prep = _Prep(model, h)
+        h.register_spatial_cache('flow_fast_prep', (h.coords, model, model.dtype, prep))
+    else:
+        prep = entry[3]
     feats = torch.cat([h.feats, h.feats.new_zeros(prep.Tb - prep.T, h.feats.shape[1])], dim=0)
     pre, mid, post = _pieces()
     for blk in model.blocks:

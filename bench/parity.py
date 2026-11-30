@@ -11,10 +11,13 @@ import sys
 import json
 import glob
 import argparse
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness as H   # noqa: E402
 import metrics as MX  # noqa: E402
+from validation import validate_stages
 
 FLOW_MODELS = {
     'ss_flow': ('sparse_structure_sampler', 'sparse_structure_flow_model'),
@@ -22,6 +25,25 @@ FLOW_MODELS = {
     'shape_flow_hr': ('shape_slat_sampler', 'shape_slat_flow_model_1024'),
     'tex_flow': ('tex_slat_sampler', 'tex_slat_flow_model_1024'),
 }
+
+
+def release_records(image_dir, record_dir, offset, count, seed):
+    images = sorted(p for p in Path(image_dir).glob('*') if p.is_file())[offset:offset + count]
+    names = [f'{p.stem[:12]}_s{seed}' for p in images]
+    if count <= 0 or len(set(names)) != count:
+        raise ValueError(f'expected {count} distinct benchmark images in {image_dir}')
+    return {name: Path(record_dir) / f'record_{name}.pt' for name in names}
+
+
+def save_results(path, env, results, expected, failures=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    complete = set(results) == set(expected)
+    payload = dict(env=env, results=results, expected=sorted(expected), complete=complete,
+                   passed=complete and not failures, failures=failures or {})
+    with NamedTemporaryFile('w', dir=path.parent, delete=False) as f:
+        json.dump(payload, f, indent=2, allow_nan=False)
+    os.replace(f.name, path)
 
 
 def main():
@@ -36,7 +58,20 @@ def main():
     ap.add_argument('--records-only', default=None, help='comma list of record name prefixes to run')
     ap.add_argument('--merge', action='store_true', help='add results to an existing --out file')
     ap.add_argument('--matmul-precision', default=None, help="torch.set_float32_matmul_precision ('highest'|'high'|'medium')")
+    ap.add_argument('--require-complete', action='store_true', help='fail if the selected or merged records do not cover the expected image set')
+    ap.add_argument('--num-images', type=int, default=8)
+    ap.add_argument('--image-offset', type=int, default=1)
+    ap.add_argument('--seed', type=int, default=0)
     args = ap.parse_args()
+    expected = release_records(args.image_dir, args.records, args.image_offset, args.num_images, args.seed)
+    names = list(expected)[:args.limit or None]
+    if args.records_only:
+        prefixes = args.records_only.split(',')
+        if any(not any(n.startswith(p) for n in names) for p in prefixes):
+            ap.error('requested record prefix is absent from the benchmark set')
+        names = [n for n in names if any(n.startswith(p) for p in prefixes)]
+    if not names or any(not expected[n].is_file() for n in names):
+        ap.error(f'missing reference records in {args.records}: {[n for n in names if not expected[n].is_file()]}')
 
     import torch
     from PIL import Image
@@ -56,15 +91,10 @@ def main():
         H.sync(args.device)
         return out, time.perf_counter() - t0
 
-    results = {}
-    if args.merge and os.path.exists(args.out):
-        results = json.load(open(args.out))['results']
-    paths = sorted(glob.glob(os.path.join(args.records, 'record_*.pt')))[:args.limit or None]
-    if args.records_only:
-        paths = [p_ for p_ in paths if any(os.path.basename(p_)[len('record_'):].startswith(x) for x in args.records_only.split(','))]
-    for rec_path in paths:
-        name = os.path.basename(rec_path)[len('record_'):-3]
-        rec = torch.load(rec_path, weights_only=False)
+    from trellis2.utils.tensor_ops import clear_shared_tables
+
+    def replay(name):
+        rec = torch.load(expected[name], weights_only=True, map_location='cpu', mmap=True)
         r = {}
         print(f'== {name}', flush=True)
 
@@ -138,7 +168,9 @@ def main():
         r['shape_decode'] = MX.mesh_distance(to_np3(meshes[0].vertices), to_np3(meshes[0].faces),
                                              ref_mesh['vertices'].numpy(), ref_mesh['faces'].numpy())
         r['shape_decode']['seconds'] = dt
-        r['shape_decode']['subs_iou'] = [MX.coord_iou(o.coords.cpu(), rr['coords'])['iou'] for o, rr in zip(subs, ref_subs)]
+        r['shape_decode']['subs_iou'] = [MX.coord_iou(o.coords.cpu(), rr['coords'])['iou'] for o, rr in zip(subs, ref_subs, strict=True)]
+
+        del meshes, subs, x0, out
 
         # Texture decoder guided by the reference subdivision structure
         s = rec['tex_decode']
@@ -146,17 +178,45 @@ def main():
         out, dt = timed(lambda: pipe.models['tex_slat_decoder'](x0, **kw))
         r['tex_decode'] = {**MX.sparse_feats_on_common(out.coords.cpu(), out.feats.float().cpu(), s['out']['coords'], s['out']['feats'].float()), 'seconds': dt}
 
-        if args.decode_offload:
-            for k in FLOW_MODELS.values():
-                pipe.models[k[1]].to(dev)
-            pipe.image_cond_model.to(dev)
-        results[name] = r
-        print(json.dumps(r, indent=1, default=float), flush=True)
-        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)       # save after every record
-        json.dump({'env': H.env_info(args.device), 'results': results}, open(args.out, 'w'), indent=2, default=float)
+        return r
 
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-    json.dump({'env': H.env_info(args.device), 'results': results}, open(args.out, 'w'), indent=2, default=float)
+    env = H.env_info(args.device)
+    env['matmul_precision'] = torch.get_float32_matmul_precision()
+    results = {}
+    failures = {}
+    if args.merge and os.path.exists(args.out):
+        previous = json.loads(Path(args.out).read_text())
+        if previous['env'] != env or set(previous.get('expected', [])) != set(expected):
+            raise ValueError('cannot merge parity measurements from a different environment or image set')
+        results = previous['results']
+        if not set(results) <= set(expected):
+            raise ValueError('unexpected record in previous results')
+        for name, stages in results.items():
+            try:
+                validate_stages(stages)
+            except (ValueError, KeyError) as error:
+                failures[name] = str(error)
+    for name in names:
+        try:
+            stages = replay(name)
+        finally:
+            clear_shared_tables()
+        try:
+            validate_stages(stages)
+            failures.pop(name, None)
+        except (ValueError, KeyError) as error:
+            failures[name] = str(error)
+        results[name] = stages
+        save_results(args.out, env, results, expected, failures)
+        print(json.dumps(stages, indent=1), flush=True)
+        if args.decode_offload and name != names[-1]:
+            for _, key in FLOW_MODELS.values():
+                pipe.models[key].to(dev)
+            pipe.image_cond_model.to(dev)
+    if failures:
+        raise SystemExit(f'per-stage comparisons outside tolerance: {failures}')
+    if args.require_complete and set(results) != set(expected):
+        raise ValueError(f'incomplete replay: missing {sorted(set(expected) - set(results))}')
 
 
 if __name__ == '__main__':

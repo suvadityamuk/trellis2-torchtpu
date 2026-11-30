@@ -13,9 +13,12 @@ pip freeze > $OUT/pip-freeze.txt
 MODE=${MODE:-both}
 has() { [ "$MODE" = both ] || [[ ",$MODE," == *",$1,"* ]]; }   # MODE: both | comma list of tests,upstream,port,parity
 
+if has upstream && has parity; then
+  BENCH_ARGS=${BENCH_ARGS:---num-images 8 --repeats 3 --record 8}
+fi
 if has tests; then
   # port kernels vs independent references, and vs the CUDA originals (flex_gemm / flash_attn / o_voxel)
-  DEVICE=cuda python -m pytest -q tests 2>&1 | tee $OUT/tests${TAG_SUFFIX:-}.txt || true
+  DEVICE=cuda python -m pytest -q tests 2>&1 | tee $OUT/tests${TAG_SUFFIX:-}.txt
 fi
 if has upstream; then
   ATTN_BACKEND=flash_attn SPARSE_ATTN_BACKEND=flash_attn SPARSE_CONV_BACKEND=flex_gemm \
@@ -25,9 +28,9 @@ if has port; then
   ATTN_BACKEND=sdpa SPARSE_ATTN_BACKEND=sdpa SPARSE_CONV_BACKEND=torch \
     python bench/run_bench.py --impl port --device cuda --out ${PORT_OUT:-$OUT/port} ${BENCH_ARGS:-} 2>&1 | tee $OUT/port.log
 fi
-if has parity && [ -d ${REF_DIR:-$OUT/upstream} ]; then
+if has parity; then
   # teacher-forced parity of the port vs upstream on the same GPU (isolates implementation from hardware)
   ATTN_BACKEND=sdpa SPARSE_ATTN_BACKEND=sdpa SPARSE_CONV_BACKEND=torch \
-    python bench/parity.py --device cuda --records ${REF_DIR:-$OUT/upstream} --out $OUT/parity_port_cuda${TAG_SUFFIX:-}.json ${PARITY_ARGS:-} 2>&1 | tail -n 200 > $OUT/parity${TAG_SUFFIX:-}.log || true
+    python bench/parity.py --require-complete --device cuda --records ${REF_DIR:-$OUT/upstream} --out $OUT/parity_port_cuda${TAG_SUFFIX:-}.json ${PARITY_ARGS:-} 2>&1 | tail -n 200 > $OUT/parity${TAG_SUFFIX:-}.log
 fi
 echo DONE

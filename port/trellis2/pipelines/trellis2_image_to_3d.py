@@ -468,14 +468,16 @@ class Trellis2ImageTo3DPipeline(Pipeline):
             tex_slat (SparseTensor): The structured latent for texture.
             resolution (int): The resolution of the output.
         """
-        meshes, subs = self.decode_shape_slat(shape_slat, resolution)
-        tex_voxels = self.decode_tex_slat(tex_slat, subs)
-        from ..modules.sparse.conv import conv_torch as _ct
-        _ct.clear_shared_neighbor_maps()
+        from ..utils.tensor_ops import clear_shared_tables
+        try:
+            meshes, subs = self.decode_shape_slat(shape_slat, resolution)
+            tex_voxels = self.decode_tex_slat(tex_slat, subs)
+        finally:
+            clear_shared_tables()
         out_mesh = []
-        for m, v in zip(meshes, tex_voxels):
+        for m, v in zip(meshes, tex_voxels, strict=True):
             # cumesh (CUDA-only, not PyTorch) hole filling; disabled on non-CUDA devices.
-            if getattr(self, 'fill_holes', True):
+            if getattr(self, 'fill_holes', m.device.type == 'cuda'):
                 m.fill_holes()
             out_mesh.append(
                 MeshWithVoxel(

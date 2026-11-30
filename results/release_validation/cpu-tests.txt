@@ -1,0 +1,6 @@
+...............ssss..........                                            [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_port_vs_cuda.py:29: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:50: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:65: needs CUDA
+25 passed, 4 skipped in 4.35s

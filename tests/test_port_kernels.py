@@ -194,15 +194,14 @@ def test_cfg_batching_matches_separate_passes():
                 return x * (1 + s) + c[:, :x.feats.shape[1]]
             return x * (1 + s.view(-1, 1, 1)) + c[:, :x.shape[1], None]
     sampler, model = FlowEulerCfgSampler(sigma_min=1e-5), Toy()
-    cond, neg = torch.randn(1, 7, 16), torch.zeros(1, 7, 16)
-    dense = torch.randn(1, 8, 5)
+    cond, neg = torch.randn(1, 7, 16).to(DEVICE), torch.zeros(1, 7, 16, device=DEVICE)
+    dense = torch.randn(1, 8, 5).to(DEVICE)
     coords = torch.cat([torch.zeros(40, 1, dtype=torch.int32), torch.randint(0, 9, (40, 3)).int()], 1)
-    sparse = SparseTensor(torch.randn(40, 8), coords)
+    sparse = SparseTensor(torch.randn(40, 8).to(DEVICE), coords.to(DEVICE))
     for x in [dense, sparse]:
         outs = []
         for flag in [False, True]:
             M.CFG_BATCH = flag
-            sampler.__dict__.pop('_cfg_tmpl', None)
             p = sampler._inference_model(model, x, 0.7, cond, neg, guidance_strength=7.5, guidance_rescale=0.7)
             outs.append(p.feats if hasattr(p, 'feats') else p)
         M.CFG_BATCH = False
@@ -251,7 +250,7 @@ def test_bucketed_decoders_match_unbucketed():
     assert torch.allclose(a[5], b[5], atol=1e-4)
 
 
-def test_flow_fast_path_matches_original():
+def test_flow_fast_path_matches_original(monkeypatch):
     import trellis2.models.flow_fast as FF
     from trellis2.models.structured_latent_flow import SLatFlowModel
     from trellis2.modules.sparse import SparseTensor
@@ -261,8 +260,13 @@ def test_flow_fast_path_matches_original():
                       qk_rms_norm_cross=True, initialization='scaled').eval().to(DEVICE)
     for p_ in m.parameters():
         p_.data = torch.randn_like(p_) * 0.1
-    for B in [1, 2]:
+    # Consecutive assets may get the same Python object ID after the first is released.
+    monkeypatch.setattr(FF, 'id', lambda _: 42, raising=False)
+    for B, seed in [(1, 0), (1, 1), (2, 0)]:
         c = random_voxels(B=1, R=12, p=0.2)
+        if seed:
+            # Keep token count and feature ordering, vary only spatial positions.
+            c = c[torch.randperm(len(c), generator=torch.Generator().manual_seed(seed))]
         coords = torch.cat([torch.cat([torch.full_like(c[:, :1], b), c[:, 1:]], 1) for b in range(B)]).to(DEVICE)
         x = SparseTensor(torch.randn(coords.shape[0], 8).to(DEVICE), coords)
         t = torch.tensor([300.0, 700.0][:B], device=DEVICE)
@@ -271,7 +275,58 @@ def test_flow_fast_path_matches_original():
             FF.FAST = False
             ref = m(x, t, cond).feats.cpu()
             FF.FAST = True
-            FF._PREP_CACHE.clear()
             out = m(x, t, cond).feats.cpu()
             FF.FAST = False
         assert torch.allclose(out, ref, atol=1e-4), (B, (out - ref).abs().max())
+
+
+def test_decoder_keeps_two_assets_separate(monkeypatch):
+    from trellis2.utils import bucketing as BK
+    from trellis2.modules.sparse import SparseTensor
+    from trellis2.pipelines import Trellis2ImageTo3DPipeline
+
+    decoder, texture = _small_decoders()
+    coords = torch.tensor([[0, 2, 1, 2], [0, 2, 2, 2], [1, 2, 1, 2], [1, 2, 2, 2]], dtype=torch.int32)
+    latent = SparseTensor(torch.randn(4, 8).to(DEVICE), coords.to(DEVICE))
+    pipe = Trellis2ImageTo3DPipeline()
+    pipe.models = {'shape_slat_decoder': decoder, 'tex_slat_decoder': texture}
+    pipe.low_vram = False
+    pipe.pbr_attr_layout = {}
+    # This focused public decode test can run on CUDA hosts without CuMesh.
+    if DEVICE.startswith('cuda'):
+        pipe.fill_holes = False
+    monkeypatch.setattr(BK, 'ENABLED', False)
+    reference = pipe.decode_latent(latent, latent, 256)
+    monkeypatch.setattr(BK, 'ENABLED', True)
+    actual = pipe.decode_latent(latent, latent, 256)
+    assert len(actual) == len(reference) == 2
+    for a, b in zip(actual, reference):
+        assert torch.equal(a.faces.cpu(), b.faces.cpu())
+        assert torch.equal(a.coords.cpu(), b.coords.cpu())
+        torch.testing.assert_close(a.vertices.cpu(), b.vertices.cpu())
+        torch.testing.assert_close(a.attrs.cpu(), b.attrs.cpu())
+
+
+def test_guidance_cache_follows_coordinates(monkeypatch):
+    import trellis2.pipelines.samplers.classifier_free_guidance_mixin as guidance
+    # Simulate immediate Python object-ID reuse across consecutive equal-length inputs.
+    monkeypatch.setattr(guidance, 'id', lambda _: 42, raising=False)
+    from trellis2.modules.sparse import SparseTensor
+    from trellis2.pipelines.samplers.flow_euler import FlowEulerCfgSampler
+
+    class CoordinateModel(torch.nn.Module):
+        def forward(self, x, t, cond):
+            return x.replace(x.coords[:, 1:2].float())
+
+    sampler = FlowEulerCfgSampler(sigma_min=1e-5)
+    model = CoordinateModel()
+    cond = torch.ones(1, 1, 1, device=DEVICE)
+    coords = torch.tensor([[0, 1, 0, 1], [0, 2, 0, 1]], dtype=torch.int32, device=DEVICE)
+    x = SparseTensor(torch.zeros(2, 1, device=DEVICE), coords)
+    for i in range(5):
+        moved = coords.clone()
+        moved[:, 1] += i
+        current = x.replace(x.feats, moved)
+        pos, neg = sampler._batched_pos_neg(model, current, 0.5, cond, cond)
+        for out in (pos, neg):
+            assert torch.equal(out.feats.cpu(), moved[:, 1:2].float().cpu())

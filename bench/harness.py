@@ -10,7 +10,11 @@ import os
 import sys
 import time
 import json
+import math
 import functools
+import hashlib
+from pathlib import Path
+from importlib.metadata import version
 from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
@@ -68,8 +72,6 @@ def load_pipeline(impl: str, device: str, model_id: str = 'microsoft/TRELLIS.2-4
     check_strict_loading(trellis2)
     pipe = Trellis2ImageTo3DPipeline.from_pretrained(model_id)
     pipe.low_vram = False              # keep all models resident: time compute, not host<->device shuttling
-    if not device.startswith('cuda'):
-        pipe.fill_holes = False        # cumesh hole filling is CUDA-only (not PyTorch)
     pipe.to(torch.device(device))
     # Models the benchmarked path never touches stay on host on every platform (they don't affect
     # timing; they only cost HBM): the 512 texture flow (unused by *_cascade) and BiRefNet (inputs
@@ -279,10 +281,13 @@ def enable_decode_offload(pipe, timer: 'StageTimer', min_tokens: int = 0):
 
 def check_outputs(mesh) -> dict:
     """Force a host read of the outputs: on TPU a failed execution only poisons its outputs."""
+    if not mesh.faces.numel() or not mesh.vertices.numel() or not mesh.attrs.numel():
+        raise RuntimeError('empty mesh or texture output')
     v = mesh.vertices.float()
     stats = {'vertex_abs_sum': float(v.abs().sum().item()), 'attr_mean': float(mesh.attrs.float().mean().item()),
-             'faces_max': int(mesh.faces.max().item())}
-    if not (stats['vertex_abs_sum'] == stats['vertex_abs_sum']) or stats['faces_max'] >= mesh.vertices.shape[0]:
+             'faces_min': int(mesh.faces.min().item()), 'faces_max': int(mesh.faces.max().item())}
+    if (not math.isfinite(stats['vertex_abs_sum']) or not math.isfinite(stats['attr_mean'])
+            or stats['faces_min'] < 0 or stats['faces_max'] >= mesh.vertices.shape[0]):
         raise RuntimeError(f'invalid outputs: {stats}')
     return stats
 
@@ -295,7 +300,14 @@ COMPARABLE_STAGES = [
 
 
 def env_info(device: str) -> Dict[str, Any]:
-    info = {'torch': torch.__version__, 'device': device, 'python': sys.version.split()[0]}
+    root = Path(ROOT)
+    source = hashlib.sha256()
+    for directory in ('bench', 'port'):
+        for path in sorted((root / directory).rglob('*.py')):
+            source.update(path.relative_to(root).as_posix().encode() + b'\0')
+            source.update(hashlib.sha256(path.read_bytes()).digest())
+    info = {'torch': torch.__version__, 'device': device, 'python': sys.version.split()[0],
+            'source_sha256': source.hexdigest(), 'matmul_precision': torch.get_float32_matmul_precision()}
     try:
         if device.startswith('cuda'):
             info['gpu'] = torch.cuda.get_device_name()
@@ -303,10 +315,12 @@ def env_info(device: str) -> Dict[str, Any]:
         elif device.startswith('tpu'):
             import torch_tpu  # noqa
             info['tpu'] = str(torch.tpu.get_device_properties())
-            info['torch_tpu'] = getattr(torch_tpu, '__version__', 'unknown')
+            info['torch_tpu'] = version('torch_tpu')
     except Exception as e:
         info['err'] = repr(e)
     for k in ['ATTN_BACKEND', 'SPARSE_ATTN_BACKEND', 'SPARSE_CONV_BACKEND', 'TRELLIS_HALF_DTYPE',
-              'TORCH_TPU_DEFER_AND_FUSE', 'TORCH_CONV_ALGO', 'TRELLIS_MESH_BACKEND']:
+              'TORCH_TPU_DEFER_AND_FUSE', 'TORCH_CONV_ALGO', 'TRELLIS_MESH_BACKEND',
+              'TRELLIS_CFG_BATCH', 'TRELLIS_BUCKET', 'TRELLIS_SHARE_NEIGHBOR_MAPS', 'TRELLIS_COMPILE_SS',
+              'TRELLIS_FLOW_FAST', 'TRELLIS_FLOW_COMPILE', 'TRELLIS_ATTN_PAD_Q']:
         info[k] = os.environ.get(k)
     return info

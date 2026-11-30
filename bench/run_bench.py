@@ -15,6 +15,7 @@ import json
 import glob
 import time
 import argparse
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness as H  # noqa: E402
@@ -49,6 +50,7 @@ def main():
     ap.add_argument('--decode-offload', action='store_true', help='move flow models to host during decode (upstream low_vram strategy; needed for 32 GB HBM)')
     ap.add_argument('--offload-min-tokens', type=int, default=0, help='only offload when the high-res stage has at least this many tokens')
     ap.add_argument('--matmul-precision', default=None, help="torch.set_float32_matmul_precision ('highest'|'high'|'medium')")
+    ap.add_argument('--final-references', type=Path, help='compare the last repeat per image/seed to an upstream record after timing')
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
 
@@ -59,11 +61,26 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     seeds = [int(s) for s in args.seeds.split(',')]
     images = sorted(glob.glob(os.path.join(args.image_dir, '*')))
+    if not images or args.num_images <= 0 or args.repeats <= 0 or args.image_offset < 0:
+        ap.error('supply an image directory and positive image/repeat counts')
+    if not args.images and len(images) < args.image_offset + args.num_images:
+        ap.error('image directory has fewer benchmark inputs than requested')
+    if args.final_references and any((Path(args.out) / f).exists() for f in ('runs.jsonl', 'env.json')):
+        ap.error('use a fresh result directory for final-asset validation')
     warm_img, bench_imgs = images[0], images[args.image_offset:args.image_offset + args.num_images]
     idx_list = list(range(len(bench_imgs)))
     if args.images:
         idx_list = [int(i) for i in args.images.split(',')]
         bench_imgs = [images[args.image_offset + i] for i in idx_list]
+
+    def reference_path(img_path, seed):
+        return args.final_references / f'record_{Path(img_path).stem[:12]}_s{seed}.pt'
+
+    if args.final_references and not args.final_references.is_dir():
+        ap.error(f'missing reference directory: {args.final_references}')
+    prewarm_imgs = images[args.prewarm_offset:args.prewarm_offset + args.prewarm]
+    if len(prewarm_imgs) != args.prewarm or set(prewarm_imgs).intersection(bench_imgs):
+        ap.error('prewarm inputs must exist and be disjoint from benchmark inputs')
 
     t0 = time.perf_counter()
     pipe = H.load_pipeline(args.impl, args.device, pipeline_type=args.pipeline_type)
@@ -76,6 +93,7 @@ def main():
 
     info = H.env_info(args.device)
     info.update(vars(args))
+    info['final_references'] = str(args.final_references) if args.final_references else None
     info['load_seconds'] = load_s
     info['tier3_cache'] = os.environ.get('TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT')
     info['matmul_precision'] = torch.get_float32_matmul_precision()
@@ -87,7 +105,9 @@ def main():
     json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
     print(json.dumps(info, indent=2), flush=True)
 
-    def run_once(img_path, seed, record=False):
+    failed_assets = []
+
+    def run_once(img_path, seed, record=False, compare_final=False):
         img = pipe.preprocess_image(Image.open(img_path))   # CPU only (inputs are RGBA -> no rembg)
         timer.reset(record=record)
         H.reset_peak(args.device)
@@ -107,6 +127,20 @@ def main():
             'health': health,
             'compile_cache_misses': (_cache_misses() - misses0) if misses0 is not None else None,
         }
+        if compare_final:
+            import metrics
+            from validation import validate_asset
+            ref = torch.load(reference_path(img_path, seed), weights_only=True, map_location='cpu', mmap=True)
+            comparison = metrics.final_asset(m, ref, hole_filling=getattr(pipe, 'fill_holes', m.vertices.is_cuda))
+            print('final asset', Path(img_path).name, seed, json.dumps(comparison), flush=True)
+            stats['final_asset'] = comparison
+            try:
+                validate_asset(comparison)
+                stats['final_asset_pass'] = True
+            except ValueError as error:
+                stats['final_asset_pass'] = False
+                stats['final_asset_error'] = str(error)
+                failed_assets.append((Path(img_path).name, seed, str(error)))
         if record:
             rec = timer.record
             rec['final_mesh'] = H.to_cpu(m)
@@ -125,25 +159,34 @@ def main():
     if args.prewarm:
         t_pw = time.perf_counter()
         with open(os.path.join(args.out, 'prewarm.jsonl'), 'a') as f:
-            for j, img_path in enumerate(images[args.prewarm_offset:args.prewarm_offset + args.prewarm]):
+            for j, img_path in enumerate(prewarm_imgs):
                 stages, stats = run_once(img_path, seeds[0])
                 f.write(json.dumps({'image': os.path.basename(img_path), 'order': j, 'stages': stages, **stats}) + '\n'); f.flush()
                 print(f"[prewarm {j}] compiles={stats['compile_cache_misses']} total={stages['total']:.2f}s tokens={stats['hr_tokens']}", flush=True)
         info['prewarm_seconds'] = time.perf_counter() - t_pw
         json.dump(info, open(os.path.join(args.out, 'env.json'), 'w'), indent=2)
 
+    if args.final_references:
+        for img_path in bench_imgs:
+            for seed in seeds:
+                if not reference_path(img_path, seed).is_file():
+                    ap.error(f'missing upstream record: {reference_path(img_path, seed)}')
+
     with open(os.path.join(args.out, 'runs.jsonl'), 'a') as f:
         for ii, img_path in zip(idx_list, bench_imgs):
             for seed in seeds:
                 for r in range(args.repeats):
                     rec = (ii < args.record and seed == seeds[0] and r == 0)
-                    stages, stats = run_once(img_path, seed, record=rec)
+                    stages, stats = run_once(img_path, seed, record=rec, compare_final=args.final_references and r == args.repeats - 1)
                     row = {'image': os.path.basename(img_path), 'image_idx': ii, 'seed': seed, 'run': r,
                            'impl': args.impl, 'device': args.device, 'pipeline_type': args.pipeline_type,
                            'stages': stages, **stats}
                     f.write(json.dumps(row) + '\n'); f.flush()
                     print(f"[{ii}:{seed}:{r}] compiles={stats['compile_cache_misses']} total={stages['total']:.2f}s " +
                           ' '.join(f'{k}={v:.2f}' for k, v in stages.items() if k != 'total'), flush=True)
+
+    if failed_assets:
+        raise SystemExit(f'final-asset comparisons outside tolerance: {failed_assets}')
 
 
 if __name__ == '__main__':

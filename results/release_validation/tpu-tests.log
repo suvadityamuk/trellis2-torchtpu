@@ -1,0 +1,18 @@
+...............ssss.........                                             [100%]
+=============================== warnings summary ===============================
+tests/test_port_kernels.py::test_conv_matches_dense_conv3d
+  /home/suvaditya/bench/tests/../port/trellis2/modules/sparse/conv/conv_torch.py:104: UserWarning: <TorchTpu/Performance/> TPU is using HIGHEST precision as requested, but performance may be significantly lower. Consider using torch.set_float32_matmul_precision('medium') for better performance. (Triggered internally at csrc/ops/precision_context.cc:70.)
+    y = g @ wk_all.index_select(0, kt).view(Ci, Co)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_port_vs_cuda.py:29: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:50: needs CUDA
+SKIPPED [1] tests/test_port_vs_cuda.py:65: needs CUDA
+24 passed, 4 skipped, 1 warning in 404.83s (0:06:44)
+I0000 00:00:1796014289.862056    6100 compilation_cache.cc:356] Compilation cache evicted.
+I0000 00:00:1796014289.862100    6100 compilation_cache.cc:203] CompilationCache final stats: num_cache_reqs=41885
+num_cache_hits=34546 {82.4%}
+num_compilations=7339
+peak_compilation_memory_bytes=unknown
+

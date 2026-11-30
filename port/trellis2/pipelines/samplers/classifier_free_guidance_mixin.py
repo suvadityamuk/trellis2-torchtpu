@@ -35,14 +35,15 @@ class ClassifierFreeGuidanceSamplerMixin:
     def _batched_pos_neg(self, model, x_t, t, cond, neg_cond, **kwargs):
         # The batch-2 sparse input is rebuilt from a cached template so its spatial cache (layout,
         # RoPE phases) is computed once per sampling run instead of every step.
-        tmpl = getattr(self, '_cfg_tmpl', None)
-        key = (id(x_t.coords), x_t.feats.shape[0]) if hasattr(x_t, 'coords') else None
-        if key is not None and tmpl is not None and tmpl[0] == key:
-            x2 = tmpl[1].replace(torch.cat([x_t.feats, x_t.feats], dim=0))
+        if hasattr(x_t, 'coords'):
+            entry = x_t.get_spatial_cache('cfg_batch_template')
+            if entry is None or entry[0] is not x_t.coords or entry[1] is not model:
+                x2 = _dup_batch(x_t)
+                x_t.register_spatial_cache('cfg_batch_template', (x_t.coords, model, x2))
+            else:
+                x2 = entry[2].replace(torch.cat([x_t.feats, x_t.feats], dim=0))
         else:
             x2 = _dup_batch(x_t)
-            if key is not None:
-                self._cfg_tmpl = (key, x2)
         kw2 = {k: (_dup_batch(v) if isinstance(v, torch.Tensor) or hasattr(v, 'coords') else v) for k, v in kwargs.items()}
         pred = super()._inference_model(model, x2, t, torch.cat([cond, neg_cond], dim=0), **kw2)
         return _split_batch(pred, x_t)

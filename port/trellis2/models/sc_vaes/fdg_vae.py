@@ -82,7 +82,8 @@ class FlexiDualGridVaeDecoder(SparseUnetVaeDecoder):
         self.resolution = resolution
         
     def forward(self, x: sp.SparseTensor, gt_intersected: sp.SparseTensor = None, **kwargs):
-        decoded = None if (BK.ENABLED and not self.training) else super().forward(x, **kwargs)
+        bucketed = BK.ENABLED and not self.training and x.shape[0] == 1
+        decoded = super().forward(x, _keep_padded=bucketed, **kwargs)
         if self.training:
             h, subs_gt, subs = decoded
             vertices = h.replace((1 + 2 * self.voxel_margin) * F.sigmoid(h.feats[..., 0:3]) - self.voxel_margin)
@@ -95,10 +96,9 @@ class FlexiDualGridVaeDecoder(SparseUnetVaeDecoder):
                 train=True
             )) for v, i, q in zip(vertices, gt_intersected, quad_lerp)]
             return mesh, vertices, intersected_logits, subs_gt, subs
-        elif BK.ENABLED:
+        elif bucketed:
             # bucketed: decode and extract the mesh on padded (static-shape) tensors; padding rows sit in
             # batch PAD_BATCH, are never intersected, and their vertices are stripped by the extractor
-            decoded = super().forward(x, _keep_padded=True, **kwargs)
             out_list = list(decoded) if isinstance(decoded, tuple) else [decoded]
             h = out_list[0]
             nr = BK.n_real(h)

@@ -482,9 +482,10 @@ class SparseUnetVaeDecoder(nn.Module):
         assert guide_subs is None or self.pred_subdiv == False, "Only decoders with pred_subdiv=False can be used with guide_subs"
         assert return_subs == False or self.pred_subdiv == True, "Only decoders with pred_subdiv=True can be used with return_subs"
         
+        bucketed = BK.ENABLED and not self.training and x.shape[0] == 1
         h = self.from_latent(x)
         h = h.type(self.dtype)
-        if BK.ENABLED:
+        if bucketed:
             h = BK.pad_sparse(h)        # static (bucketed) shapes for every op below; stripped at the end
         subs_gt = []
         subs = []
@@ -494,12 +495,12 @@ class SparseUnetVaeDecoder(nn.Module):
                     if self.pred_subdiv:
                         if self.training:
                             subs_gt.append(h.get_spatial_cache('subdivision'))
-                        nr = BK.n_real(h) if BK.ENABLED else None
+                        nr = BK.n_real(h) if bucketed else None
                         h, sub = block(h)
                         subs.append(BK.strip(sub, nr) if nr is not None else sub)
                     else:
                         guide = guide_subs[i] if guide_subs is not None else None
-                        if BK.ENABLED and guide is not None:
+                        if bucketed and guide is not None:
                             guide = h.replace(BK.pad_rows_to(guide.feats, h.feats.shape[0], False))
                         h = block(h, subdiv=guide)
                 else:
@@ -507,7 +508,7 @@ class SparseUnetVaeDecoder(nn.Module):
         h = h.type(x.dtype)
         h = h.replace(F.layer_norm(h.feats, h.feats.shape[-1:]))
         h = self.output_layer(h)
-        if BK.ENABLED and not _keep_padded:
+        if bucketed and not _keep_padded:
             h = BK.strip(h)
         if self.training and self.pred_subdiv:
             return h, subs_gt, subs
@@ -520,13 +521,14 @@ class SparseUnetVaeDecoder(nn.Module):
     def upsample(self, x: sp.SparseTensor, upsample_times: int) -> torch.Tensor:
         assert self.pred_subdiv == True, "Only decoders with pred_subdiv=True can be used with upsampling"
         
+        bucketed = BK.ENABLED and not self.training and x.shape[0] == 1
         h = self.from_latent(x)
         h = h.type(self.dtype)
-        if BK.ENABLED:
+        if bucketed:
             h = BK.pad_sparse(h)
         for i, res in enumerate(self.blocks):
             if i == upsample_times:
-                return BK.strip(h).coords if BK.ENABLED else h.coords
+                return BK.strip(h).coords if bucketed else h.coords
             for j, block in enumerate(res):
                 if i < len(self.blocks) - 1 and j == len(res) - 1:
                     h, sub = block(h)

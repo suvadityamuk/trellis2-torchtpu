@@ -1,85 +1,142 @@
 # TRELLIS.2 on TorchTPU
 
-A port of [microsoft/TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (pinned at `75fbf01`) inference to
-[TorchTPU](https://github.com/google-pytorch/torch_tpu), plus a benchmark against the original CUDA pipeline.
+## Introduction
 
-- `port/trellis2/` — the upstream `trellis2` package with every CUDA-only piece of the inference path replaced by
-  pure PyTorch, so it runs on TPU (and CUDA/CPU):
-  - `modules/sparse/conv/conv_torch.py` — submanifold sparse conv (flex_gemm weight layout and kernel order)
-  - `utils/tensor_ops.py` — `NeighborTable` (halo brick tables) and other TPU-friendly index ops
-  - `modules/sparse/attention/full_attn.py` — SDPA varlen attention backend (+ optional exact query padding)
-  - `modules/attention/rope.py`, `modules/sparse/attention/rope.py` — RoPE without complex dtypes
-  - `utils/fdg_mesh.py` — flexible-dual-grid mesh extraction (replaces o-voxel's CUDA hashmap)
-  - `modules/sparse/spatial/spatial2channel.py` — channel-to-spatial upsampling without `repeat_interleave`
-- `bench/` — harness, benchmark runner, teacher-forced parity, analysis, report generator, TPU probes
-- `tests/` — port kernels vs independent references (any device) and vs flex_gemm / flash_attn / o-voxel (CUDA)
-- `jobs/` — HF Jobs entrypoints that rebuild upstream's CUDA environment (torch 2.6 / cu124, flash-attn 2.7.3,
-  FlexGEMM, CuMesh, o-voxel, nvdiffrast) on `a100-large`
-- `results/` — raw runs (`runs.jsonl`), parity JSON, environment dumps
-- `report/` — report template, generated `index.html` and `data.json`
+This repository ports Microsoft’s TRELLIS.2 image-to-3D pipeline to PyTorch on Cloud TPU. It benchmarks the 1024 cascade on one TPU v6e chip against the original CUDA implementation on an NVIDIA A100 80 GB. Each run starts with an RGBA image and ends with a mesh and textured voxels. [Upstream revision](https://github.com/microsoft/TRELLIS.2/tree/75fbf0183001ed9876c8dbb35de6b68552ee08bd) · [TorchTPU](https://github.com/google-pytorch/torch_tpu)
 
-## Versions compared
+## Changes from the original implementation
 
-| version | how to run | result (8 images, warm, vs A100 original) |
+| Component | What the port implements | Where to check it |
 |---|---|---|
-| A100 original | upstream TRELLIS.2 @ 75fbf01, CUDA backends | 1.00x |
-| TPU initial port | git tag `tpu-initial`, pure-PyTorch backends | 0.48x |
-| TPU optimized | this tree + `source bench/opt_env.sh` | 0.81x (1.69x faster than initial) |
+| Sparse convolution and neighbor lookup | Submanifold convolution with the FlexGEMM weight layout and kernel order, plus shared voxel neighbor tables | [Convolution](port/trellis2/modules/sparse/conv/conv_torch.py) and [coordinate lookup](port/trellis2/utils/tensor_ops.py) |
+| Attention and position encoding | Variable-length SDPA, optional query padding and rotary embeddings using real-valued operations | [Sparse attention](port/trellis2/modules/sparse/attention/full_attn.py) and [rotary embeddings](port/trellis2/modules/attention/rope.py) |
+| Flow sampling | Compiled flow blocks, reusable coordinate preparation and batched classifier-free guidance | [Flow blocks](port/trellis2/models/flow_fast.py) and [guidance](port/trellis2/pipelines/samplers/classifier_free_guidance_mixin.py) |
+| Geometry and texture decoding | Bucketed single-image decoding, per-sample decoding for batches, sparse upsampling and flexible-dual-grid mesh extraction | [Decoders](port/trellis2/models/sc_vaes), [mesh extraction](port/trellis2/utils/fdg_mesh.py) and [spatial upsampling](port/trellis2/modules/sparse/spatial/spatial2channel.py) |
+| Image-to-3D pipeline | Conditioning, sparse structure sampling, shape and texture sampling, mesh and texture-voxel output | [Public pipeline](port/trellis2/pipelines/trellis2_image_to_3d.py) |
+| Benchmark and correctness checks | Stage timing, output health, upstream stage replay, free-running asset comparison and kernel tests | [Benchmark](bench/run_bench.py), [stage replay](bench/parity.py), [metrics](bench/metrics.py) and [tests](tests) |
+| Hardware runs and evidence | A100 job and TPU VM entry points, raw runs with environments, generated benchmark tables | [A100 jobs](jobs), [TPU helper](scripts/tpu.sh), [results](results) and [HTML report](report/index.html) |
 
-The optimized switches are opt-in and exact (same outputs up to rounding; see `port/trellis2/utils/tpu_opt.py`):
-shape bucketing for the sparse decoders (`TRELLIS_BUCKET`), bucketed + compiled flow transformers
-(`TRELLIS_FLOW_FAST`, `TRELLIS_FLOW_COMPILE`, `models/flow_fast.py`), compiled sparse-structure flow
-(`TRELLIS_COMPILE_SS`), batched guidance (`TRELLIS_CFG_BATCH`), shared neighbor tables
-(`TRELLIS_SHARE_NEIGHBOR_MAPS`), query padding (`TRELLIS_ATTN_PAD_Q`), offload only above 15k tokens.
+The CUDA pipeline fills mesh holes with CuMesh. The TPU pipeline returns the decoded mesh directly. The comparable stage totals exclude hole filling on both devices. A100 full-call times include it. Texture baking, file export and rendering are outside the benchmark.
 
-## Backend selection
+## Benchmark numbers
+
+The 1024 cascade measurements use the same eight RGBA images, batch size one and seed zero.
+Latency is the sum of the instrumented stages. Warm speed is the geometric mean of the per-image
+speed ratios. The A100 has two warm repeats per image and the TPU has one.
+
+| Configuration | Runs | Median warm | Mean warm | Mean first-seen | Warm speed vs A100 original |
+|---|---:|---:|---:|---:|---:|
+| A100 original, upstream 75fbf01 | 24 | 30.5 s | 44.8 s | 74.3 s | 1.00× |
+| A100 pure-PyTorch port | 24 | 38.3 s | 52.8 s | 52.7 s | 0.84× |
+| TPU initial port, tag `tpu-initial` | 16 | 68.1 s | 84.1 s | 672.7 s | 0.48× |
+| TPU optimized, before the cache fixes | 16 | 47.7 s | 56.6 s | 172.6 s | 0.81× |
+| **Corrected TPU v6e-1, GCP rerun** | **16** | **48.0 s** | **56.9 s** | **177.9 s** | **0.80×** |
+
+The corrected TPU averaged **58.1 s warm and 216.0 s first-seen** for the full timed pipeline
+call. It started with an empty compilation cache and processed six disjoint warm-up images in
+24.7 minutes before the timed runs. The historical optimized TPU used the same warm-up protocol
+and averaged 57.8 s warm and 210.5 s first-seen for the full call. The initial TPU and both
+A100 configurations each used one warm-up image. First-seen timings reflect those different
+warm-up histories. [Corrected timing rows](results/release_validation/optimized/runs.jsonl) ·
+[Warm-up rows](results/release_validation/optimized/prewarm.jsonl) ·
+[Runtime and flags](results/release_validation/optimized/env.json) ·
+[Model revisions](results/release_validation/model_revisions.json) ·
+[Measured source checksums](results/release_validation/runtime-files.sha256)
+
+| Release check | Evidence on the corrected implementation | Remaining verification |
+|---|---|---|
+| Coordinate caches, multi-sample geometry and public non-CUDA decoding | CPU and GCP v6e tests pass, including a TPU run with compiled flow and shared tables | Single-sample full-model inference covered below. Multi-sample coverage uses small decoder fixtures |
+| Output validation | Invalid-output tests passed on CPU and GCP v6e. All 16 timed runs and six warm-ups produced finite, nonempty outputs with valid face indices | Complete for this workload |
+| Stage parity | All eight upstream records passed all ten stage checks in a single corrected TPU process. The same bounds cover 26 historical replays | Complete for these eight inputs |
+| Final geometry and texture | 0/8 corrected TPU assets and 0/8 archived A100 port assets met all provisional targets | Set a quality acceptance criterion using upstream variability or visual ratings. Repeat paired TPU validation after a model or evaluation change |
+| Performance | 16/16 corrected TPU timings saved with a fresh compilation cache, 0.80× archived A100 warm stage speed | Complete for this version and workload |
+| CUDA reference kernels | Historical A100 logs are in `results/a100_v1` | Run the current suite with the CUDA extensions |
+
+| Free-running metric vs upstream | Provisional target | Corrected TPU median | TPU images within target | Archived A100 port median | A100 images within target |
+|---|---:|---:|---:|---:|---:|
+| Surface F-score at 0.005 | ≥ 0.90 | 0.7713 | 0/8 | 0.7653 | 0/8 |
+| Texture coordinate IoU | ≥ 0.10 | 0.1070 | 4/8 | 0.0904 | 4/8 |
+| Relative texture L2 on common coordinates | ≤ 0.30 | 0.1892 | 8/8 | 0.1742 | 7/8 |
+
+In the [corrected stage replay](results/release_validation/parity_tpu.json), the median shape-decoder
+vertex displacement was 0.0116 voxel, the lowest occupancy IoU was 0.99844, and the largest
+texture-decoder relative L2 was 0.00556. These comparisons use the recorded upstream inputs
+at each stage. Each independently generated TPU asset fell below the provisional surface target (range 0.5614–0.8275).
+In six of eight archived A100 pairs, a change in occupied voxels also left every shared texture voxel
+with a different noise vector, despite the identical seed. [Archived A100 comparisons](results/release_validation/a100_asset_check.json)
+
+The [CPU results](results/release_validation/cpu-tests.txt), [v6e results](results/release_validation/tpu-tests.log)
+and [compiled-flow v6e results](results/release_validation/tpu-compiled-tests.log) record
+25 CPU passes and 24 passes in each TPU suite, with four CUDA-only skips. The additional CPU
+test uses a synthetic pipeline to verify that every timing survives a failed quality gate. The kernel suite uses highest matmul precision for
+numerical comparisons. The full performance run uses the default precision.
+
+The optimized configuration enables decoder shape bucketing for single-sample inference, compiled
+flow transformers, batched guidance, shared neighbor tables, query padding, and decoder offload at
+15,000 high-resolution tokens. Multi-sample decoding uses the ordinary per-sample mesh path.
+
+<details>
+<summary>Reproduce the benchmark</summary>
+
+Create the A100 references once with an authenticated Hugging Face CLI. Set `BUCKET` to an HF
+bucket you control. Use a new run tag for each measurement. Recording applies to the first run
+of each image.
 
 ```bash
-# original CUDA backends (upstream code or port)
-ATTN_BACKEND=flash_attn SPARSE_ATTN_BACKEND=flash_attn SPARSE_CONV_BACKEND=flex_gemm
-# pure PyTorch backends (port; required on TPU)
-ATTN_BACKEND=sdpa SPARSE_ATTN_BACKEND=sdpa SPARSE_CONV_BACKEND=torch
-```
-
-Optional: `TRELLIS_ATTN_PAD_Q=2048` (exact query padding for TPU flash attention), `TRELLIS_HALF_DTYPE`
-(dtype for the fp16 VAE decoders; default float16 like upstream).
-
-## Reproduce
-
-TPU (v6e-1 VM, runtime `v2-alpha-tpuv6e`; `scripts/tpu_setup.sh` pins the exact software versions):
-
-```bash
-scripts/tpu.sh sync
-scripts/tpu.sh run "uv pip install torch_tpu==0.2.0 transformers==4.57.1 ... "   # see scripts/tpu.sh + bench/ for deps
-scripts/tpu.sh run "ATTN_BACKEND=sdpa SPARSE_ATTN_BACKEND=sdpa SPARSE_CONV_BACKEND=torch \
-  python bench/run_bench.py --impl port --device tpu --num-images 8 --repeats 2 --decode-offload --out results/tpu_v1"
-scripts/tpu.sh run "... python bench/parity.py --device tpu --records ~/refs/a100_upstream --decode-offload --out results/parity_tpu.json"
-```
-
-GPU (HF Jobs; code and results live in an HF bucket mounted at `/mnt`):
-
-```bash
-scripts/push_code.sh
-hf jobs run --flavor a100-large --secrets HF_TOKEN -v hf://buckets/<user>/trellis-torchtpu-bench:/mnt \
-  -e RUN_TAG=a100_v1 -e MODE=both -e "BENCH_ARGS=--num-images 8 --repeats 3 --record 8" \
+: "${BUCKET:?Set BUCKET to hf://buckets/OWNER/BUCKET}"
+export RUN_TAG="a100-validation-$(date -u +%Y%m%dT%H%M%SZ)"
+scripts/push_code.sh "$BUCKET"
+hf jobs run --flavor a100-large --secrets HF_TOKEN -v "$BUCKET:/mnt" \
+  -e RUN_TAG="$RUN_TAG" -e MODE=both -e "BENCH_ARGS=--num-images 8 --repeats 3 --record 8" \
   pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel bash /mnt/code/jobs/gpu_bench.sh
 ```
 
-Optimized TPU run (fresh compile cache, 6 disjoint warm-up images, then the 8 benchmark images):
+On an existing GCP v6e-1 VM with runtime `v2-alpha-tpuv6e`, set `TPU_NAME` and `ZONE` locally.
+The setup installs the pinned runtime and checks out the example images at upstream commit
+`75fbf01`. The device tests use synthetic inputs. Full inference also requires access to the
+DINOv3 and RMBG model repositories. Authenticate the model environment on the VM with an account
+approved for both. For bucket downloads, authenticate the current HF CLI on the VM or transfer
+the eight upstream record files into `~/refs/a100_upstream`. Use a fresh VM result directory.
+The report reads `results/release_validation/optimized/runs.jsonl` and
+`results/release_validation/parity_tpu.json` in the local checkout. Pull a new run into a
+separate local directory to preserve the checked-in evidence.
 
 ```bash
-scripts/tpu.sh run "source bench/opt_env.sh; TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT=~/cache_final \
-  python bench/run_bench.py --impl port --device tpu --num-images 8 --repeats 2 --no-warmup --prewarm 6 \$OPT_ARGS --out results/tpu_opt"
+scripts/tpu.sh sync
+scripts/tpu.sh setup
+scripts/tpu.sh run 'DEVICE=tpu python -m pytest -q tests'
+scripts/tpu.sh run "uvx --from huggingface_hub hf buckets sync '$BUCKET/results/$RUN_TAG/upstream' ~/refs/a100_upstream --include 'record_*.pt'"
+scripts/tpu.sh run 'source bench/opt_env.sh; python bench/parity.py --require-complete --device tpu --decode-offload --records ~/refs/a100_upstream --out results/release_validation/parity_tpu.json'
+scripts/tpu.sh run 'source bench/opt_env.sh; export TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT=$(mktemp -d); python bench/run_bench.py --impl port --device tpu --num-images 8 --repeats 2 --no-warmup --prewarm 6 $OPT_ARGS --final-references ~/refs/a100_upstream --out results/release_validation/optimized'
+mkdir -p rerun
+scripts/tpu.sh pull '~/bench/results/release_validation' rerun/
 ```
 
-Report:
+Generate the self-contained HTML report with `python bench/make_report.py`. [Report](report/index.html) · [Report data](report/data.json)
 
-```bash
-python bench/make_report.py   # -> report/index.html
+</details>
+
+## Results
+
+On the corrected TPU port, every measured output had a nonempty mesh, finite vertex and texture values, and valid face indices. All eight stage replays passed. Across independently generated assets, four of eight met the texture-coordinate overlap target and all eight met the common-coordinate texture error target. The median surface F-score was 0.7713 against the provisional target of 0.90. [Per-image generation metrics](results/release_validation/optimized/runs.jsonl) · [Stage replay](results/release_validation/parity_tpu.json)
+
+## Citation
+
+For the original model, cite Xiang et al., *Native and Compact Structured Latents for 3D Generation* (2025). For the TPU measurements, cite this repository and the commit used for the comparison. [Paper](https://arxiv.org/abs/2512.14692) · [TorchTPU benchmark repository](https://github.com/suvadityamuk/trellis2-torchtpu)
+
+```bibtex
+@article{xiang2025trellis2,
+  title   = {Native and Compact Structured Latents for 3D Generation},
+  author  = {Xiang, Jianfeng and Chen, Xiaoxue and Xu, Sicheng and Wang, Ruicheng and Lv, Zelong and Deng, Yu and Zhu, Hongyuan and Dong, Yue and Zhao, Hao and Yuan, Nicholas Jing and Yang, Jiaolong},
+  journal = {arXiv preprint arXiv:2512.14692},
+  year    = {2025}
+}
 ```
 
-## Scope
+## Licensing information
 
-Everything in `Trellis2ImageTo3DPipeline.run()` that is PyTorch upstream runs through TorchTPU. Not ported (not
-PyTorch, CUDA-only, outside the timed region on every platform): CuMesh hole filling and the GLB / texture-baking
-post-processing (`o_voxel.postprocess`, nvdiffrast).
+The port and benchmark code use the MIT License and retain Microsoft’s upstream copyright notice. Microsoft also releases the TRELLIS.2-4B weights under MIT. Separately distributed dependencies and checkpoints have their own terms, including the DINOv3 image encoder and RMBG-2.0 background remover. [Repository license](LICENSE) · [TRELLIS.2 model card](https://huggingface.co/microsoft/TRELLIS.2-4B) · [DINOv3 terms](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m) · [RMBG-2.0 terms](https://huggingface.co/briaai/RMBG-2.0)
+
+---
+
+This work was supported by the generous GCP credits offered by the Google ML Developer Program

@@ -2,7 +2,9 @@
 # Stage port/ bench/ tests/ jobs/ into the HF bucket under code/ (read by HF GPU jobs).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BUCKET=${1:?Usage: scripts/push_code.sh hf://buckets/OWNER/BUCKET}
+[[ "$BUCKET" =~ ^hf://buckets/[^/]+/[^/]+$ ]] || { echo "Expected an HF bucket URI" >&2; exit 2; }
 STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
 rsync -a --exclude '__pycache__' "$ROOT"/{port,bench,tests,jobs} "$STAGE"/
-HF_TOKEN=$(cat ~/.config/trellis-bench/hf_token) hf buckets sync "$STAGE" hf://buckets/suvadityamuk/trellis-torchtpu-bench/code --delete 2>&1 | grep -v Hint | tail -2
-rm -rf "$STAGE"
+hf buckets sync "$STAGE" "$BUCKET/code"

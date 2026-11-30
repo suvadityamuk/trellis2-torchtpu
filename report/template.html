@@ -86,11 +86,18 @@ footer { color: var(--faint); font-size: 0.8rem; }
     <div class="tiles" id="tiles"></div>
   </header>
 
+  <section>
+    <header><h2>Corrected implementation</h2></header>
+    <div class="tbl" id="tbl-release"></div>
+    <details><summary>Geometry and texture by image</summary><div class="tbl" id="tbl-assets"></div></details>
+    <p class="muted">The historical comparisons below use the earlier implementation. Stage parity replays upstream inputs. Final-asset checks compare independently generated geometry and texture against provisional tolerances.</p>
+  </section>
+
   <section id="speed">
     <header>
-      <div class="eyebrow">Warm latency</div>
+      <div class="eyebrow">Historical warm latency</div>
       <h2>Per-asset time, same input repeated</h2>
-      <p class="muted">Sum of all PyTorch stages, median of the repeat runs. Images are sorted by how many sparse tokens the high-resolution stage produced, which drives cost on every platform. Free-running outputs differ slightly per platform, so token counts are per platform.</p>
+      <p class="muted">Sum of all PyTorch stages, median of the repeat runs. Images are sorted by how many sparse tokens the high-resolution stage produced, which drives cost on every platform. Each platform reports its own free-running token counts.</p>
     </header>
     <div class="panel">
       <div class="legend" id="leg-speed"></div>
@@ -116,7 +123,7 @@ footer { color: var(--faint); font-size: 0.8rem; }
     <header>
       <div class="eyebrow">TPU-optimized version</div>
       <h2>What changed between the initial port and the optimized one</h2>
-      <p class="muted">Every change is an exact rewrite of the same computation (same outputs up to floating-point rounding), checked by tests against the original formulation on CPU and TPU. All switches are opt-in environment variables, so the initial port remains reproducible from the same code (git tag <code>tpu-initial</code>).</p>
+      <p class="muted">These timings describe the archived implementation before the coordinate-cache and multi-sample fixes. Release verification for the corrected implementation is tracked in the README. All switches are opt-in environment variables, so the initial port remains reproducible from the same code (git tag <code>tpu-initial</code>).</p>
     </header>
     <div class="panel"><div class="tbl" id="tbl-changes"></div></div>
   </section>
@@ -198,7 +205,7 @@ footer { color: var(--faint); font-size: 0.8rem; }
           <li>Run 0 of each image is first-seen; later runs repeat the same input. The original and initial runs start with a separate warmup image. The optimized run starts from an empty compile cache and first processes 6 other example images, disjoint from the 8 benchmark images, as a server that has already seen traffic would.</li>
           <li>The initial TPU port's 8-image numbers come from the first VM (us-east5-b). The optimized run used a new VM (europe-west4-a, us-east5 had no capacity) with identical pinned software; the initial port re-measured there on images 2 and 5 came within 0.2% (image 5) and 8% (image 2, mostly host offload time) of the original numbers.</li>
           <li>Both TPU versions use TorchTPU's default fp32 matmul precision.</li>
-          <li>The comparable total covers every stage that is PyTorch on all platforms. CuMesh hole filling (CUDA-only, not PyTorch, about 0.05 s) and GLB export are excluded everywhere.</li>
+          <li>The comparable total sums the listed instrumented stages. The full timed call also includes coordinate generation and work between stages. CuMesh hole filling (CUDA-only, not PyTorch, about 0.05 s) and GLB export are excluded from stage sums. Full-call figures include CUDA hole filling and any instrumented reference capture within the call.</li>
           <li>On TPU, flow models move to host memory around decoding and back (upstream's own <code>low_vram</code> strategy). Both transfers are timed and included.</li>
           <li>Every TPU run reads its mesh and texture outputs back to host and checks them: a failed TPU execution only poisons its outputs and does not raise.</li>
           <li>Cost uses on-demand list prices: HF Jobs a100-large $2.50/h, Cloud TPU v6e $2.70/chip-h (us-east5).</li>
@@ -240,19 +247,40 @@ function table(id, head, rows, numCols = []) {
 }
 const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; };
 
+const release = DATA.release_validation;
+table('tbl-release', ['Check', 'Measured result'], [
+  ['Paired timing rows', release.timed_rows + ' / 16'],
+  ['Warm speed vs A100 original', release.complete ? fmt(release.warm_speed, 2) + '×' : 'Pending complete run'],
+  ['Warm stages / full call (mean s)', fmt(release.warm_mean) + ' / ' + fmt(release.warm_wall_mean)],
+  ['First-seen stages / full call (mean s)', fmt(release.first_mean) + ' / ' + fmt(release.first_wall_mean)],
+  ['Stage replay', release.stages_checked + ' / 8 measured, ' + release.stage_failures + ' outside tolerances'],
+  ['Final-asset quality targets', release.assets_passed + ' passed, ' + release.assets_checked + ' / 8 measured'],
+]);
+
+table('tbl-assets', ['Image', 'Surface F-score @ 0.005', 'Texture coordinate IoU', 'Texture relative L2', 'Provisional targets'],
+  release.assets.map(r => [r.image, fmt(r.fscore, 4), fmt(r.tex_iou, 4), fmt(r.tex_l2, 4), r.passed ? 'Pass' : 'Outside tolerance']), [1, 2, 3]);
+
 // ---------- verdict + tiles
 (function () {
   const b = P.a100_upstream, t = P.tpu_port, o = P.tpu_opt;
   const gm = (k1, k2, f) => { const r = Object.keys(P[k1].per_image).filter(i => P[k2].per_image[i]).map(i => f(P[k1].per_image[i]) / f(P[k2].per_image[i])); return Math.exp(r.reduce((a, x) => a + Math.log(x), 0) / r.length); };
   let v = `The full TRELLIS.2 image-to-3D pipeline runs on a single TPU v6e chip through TorchTPU, with every PyTorch stage of the original on the TPU. ` +
     `The initial port is ${fmt(1 / t.speed_vs_baseline, 1)}× slower than the original CUDA implementation on an A100 80GB when an input is repeated, and a never-seen input takes ${fmt(t.first_mean / 60, 0)} minutes, almost all of it XLA compilation. `;
-  if (o) v += `The TPU-optimized version (shape bucketing, compiled flow transformers, batched guidance and other exact rewrites) runs at ${fmt(o.speed_vs_baseline, 2)}× the A100's speed (geomean; ${fmt(gm('tpu_port', 'tpu_opt', r => r.warm), 1)}× faster than the initial port), ` +
+  if (o) v += `The archived TPU-optimized version ran at ${fmt(o.speed_vs_baseline, 2)}× the A100's speed (geomean; ${fmt(gm('tpu_port', 'tpu_opt', r => r.warm), 1)}× faster than the initial port), ` +
     `and after warming up on ${(DATA.prewarm || []).length} unrelated images it handles a new asset in ${fmt(o.first_mean, 0)} s on average, against ${fmt(b.first_mean, 0)} s for the A100 original.`;
+  if (release.complete) {
+    v = `The corrected port completed 16 timed runs on one TPU v6e. Its warm stage speed was ${fmt(release.warm_speed, 2)}× the archived A100 original, with a mean full-call latency of ${fmt(release.warm_wall_mean)} s. ${release.assets_passed} of ${release.assets_checked} free-running assets met the provisional geometry and texture targets.`;
+  }
   document.getElementById('verdict').textContent = v;
-  const tiles = o ? [
+  const tiles = release.complete ? [
+    ['Warm speed vs A100 original', fmt(release.warm_speed, 2) + '×', 'geometric mean over eight images'],
+    ['Warm stage sum, median', fmt(release.warm_median) + ' s', 'one warm repeat per image'],
+    ['First-seen full call, mean', fmt(release.first_wall_mean) + ' s', 'after six disjoint warm-up images'],
+    ['Final assets within tolerance', release.assets_passed + ' / ' + release.assets_checked, 'paired against upstream geometry and texture'],
+  ] : o ? [
     ['Optimized TPU, warm speed vs A100 original', fmt(o.speed_vs_baseline, 2) + '×', `geomean over 8 images · median ${fmt(o.warm_median, 0)} s vs ${fmt(b.warm_median, 0)} s`],
     ['Optimized vs initial TPU port, warm', fmt(gm('tpu_port', 'tpu_opt', r => r.warm), 2) + '× faster', `initial port: ${fmt(t.speed_vs_baseline, 2)}× the A100's speed`],
-    ['New asset (first-seen), mean', fmt(o.first_mean, 0) + ' s', `initial TPU port ${fmt(t.first_mean, 0)} s · A100 original ${fmt(b.first_mean, 0)} s`],
+    ['New asset (first-seen), stage sum mean', fmt(o.first_mean, 0) + ' s', `initial TPU port ${fmt(t.first_mean, 0)} s · A100 original ${fmt(b.first_mean, 0)} s`],
     ['Cost per asset, warm', '$' + fmt(o.cost_per_asset, 3), `initial TPU $${fmt(t.cost_per_asset, 3)} · A100 original $${fmt(b.cost_per_asset, 3)}`],
   ] : [
     ['Warm speed vs A100 original', fmt(t.speed_vs_baseline, 2) + '×', `geomean over 8 images · median ${fmt(t.warm_median, 0)} s vs ${fmt(b.warm_median, 0)} s`],
@@ -413,8 +441,10 @@ scatter('chart-sc2', 'leg-sc2', SC, r => r.vertices, r => r.stages_warm.shape_de
   });
   document.getElementById('chart-cold').appendChild(svg);
   document.getElementById('leg-cold').innerHTML = keys.map(k => `<span><i style="background:${COLOR[k]}"></i>${P[k].label}</span>`).join('') + '<span class="muted">hollow = warm · filled = first-seen</span>';
-  table('tbl-cold', ['platform', 'warm mean (s)', 'first-seen mean (s)', 'first-seen ÷ warm', 'first ever run, warmup image (s)'],
-    keys.map(k => [P[k].label, fmt(P[k].warm_mean), fmt(P[k].first_mean), fmt(P[k].first_mean / P[k].warm_mean, 1) + '×', fmt(k === 'tpu_opt' ? DATA.prewarm?.[0]?.comparable : DATA.warmup[k]?.stages?.total)]), [1, 2, 3, 4]);
+  table('tbl-cold', ['platform', 'warm stages (mean s)', 'warm full call (mean s)', 'first-seen stages (mean s)', 'first-seen full call (mean s)', 'first warm-up full call (s)'],
+    keys.map(k => [P[k].label, fmt(P[k].warm_mean), fmt(P[k].warm_wall_mean),
+      fmt(P[k].first_mean), fmt(P[k].first_wall_mean),
+      fmt(k === 'tpu_opt' ? DATA.prewarm?.[0]?.total : DATA.warmup[k]?.stages?.total)]), [1, 2, 3, 4, 5]);
 })();
 (function () {
   const pw = DATA.prewarm || [];
@@ -449,7 +479,7 @@ scatter('chart-sc2', 'leg-sc2', SC, r => r.vertices, r => r.stages_warm.shape_de
 (function () {
   const gp = DATA.parity.a100_port || {}, tp = DATA.parity.tpu_port || {}, th = DATA.parity.tpu_highest || {}, to = DATA.parity.tpu_opt || {};
   const names = Object.keys(gp);
-  const med = (obj, f) => { const v = Object.values(obj).map(f).filter(x => x != null && !isNaN(x)); v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const med = (obj, f) => { const v = Object.values(obj).map(f).filter(x => x != null && !isNaN(x)); v.sort((a, b) => a - b); const mid = Math.floor(v.length / 2); return v.length ? (v[mid] + v[Math.floor((v.length - 1) / 2)]) / 2 : null; };
   const stages = [
     ['DINOv3 features (512 / 1024)', 'rel. L2', r => (r.cond_512.rel_l2 + r.cond_1024.rel_l2) / 2, null],
     ['Sparse-structure flow, 12 steps', 'rel. L2', r => r.ss_flow.rel_l2, r => r.ss_flow.self_noise?.rel_l2],
@@ -466,15 +496,18 @@ scatter('chart-sc2', 'leg-sc2', SC, r => r.vertices, r => r.stages_warm.shape_de
   const f = (v, metric) => v == null ? '–' : metric.includes('IoU') ? v.toFixed(4) : metric.includes('voxels') ? v.toFixed(4) : metric.includes('÷') ? v.toFixed(3) + '×' : (100 * v).toFixed(2) + '%';
   const head = ['stage', 'metric', 'A100 port vs original', 'noise floor (A100)', 'TPU initial vs original'];
   if (Object.keys(to).length) head.push('TPU optimized vs original');
+  const corrected = DATA.parity.tpu_corrected || {};
+  if (Object.keys(corrected).length) head.push('TPU corrected vs original');
   if (Object.keys(th).length) head.push('TPU initial, fp32 matmul "highest"');
   table('tbl-parity', head, stages.map(([n, m, g, noise]) => {
     const row = [n, m, f(med(gp, g), m), noise ? f(med(gp, noise), m) : '–', f(med(tp, g), m)];
     if (Object.keys(to).length) row.push(f(med(to, g), m));
+    if (Object.keys(corrected).length) row.push(f(med(corrected, g), m));
     if (Object.keys(th).length) row.push(f(med(th, g), m));
     return row;
-  }), [2, 3, 4, 5, 6]);
+  }), [2, 3, 4, 5, 6, 7]);
   document.getElementById('parity-notes').textContent =
-    `Medians over ${names.length} images (TPU: ${Object.keys(tp).length}). On the A100 the port is indistinguishable from the original: every flow difference sits at the attention-kernel noise floor and decoded vertices move by hundredths of a voxel. ` +
+    `Medians over ${names.length} images (TPU: ${Object.keys(tp).length}). On the archived A100 teacher-forced replay, flow differences were comparable to changing the attention kernel and decoded vertices moved by hundredths of a voxel. ` +
     (() => { const rr = ['ss_flow', 'shape_flow_lr', 'shape_flow_hr'].map(k => med(tp, r => r[k].rel_l2) / med(gp, r => r[k].self_noise?.rel_l2)); const rt = med(tp, r => r.tex_flow.rel_l2) / med(gp, r => r.tex_flow.self_noise?.rel_l2);
       return `On TPU (initial port), the guided flows land at ${fmt(Math.min(...rr), 1)}–${fmt(Math.max(...rr), 1)}× that floor, the unguided texture flow at about ${fmt(rt, 0)}×, and DINOv3 features differ by about ${fmt(100 * med(tp, r => (r.cond_512.rel_l2 + r.cond_1024.rel_l2) / 2), 1)}%. `; })() +
     `TorchTPU runs fp32 (and fp16) matmuls as a single bf16 pass by default. With float32 matmul precision set to "highest", DINOv3 and both decoders match the original as closely as the A100 port does (last column, ${Object.keys(th).length} images), ` +
@@ -527,8 +560,8 @@ table('tbl-journey', ['version', 'warm time (s)', 'change'], [
     'The A100 original uses hand-written CUDA/Triton kernels (FlexGEMM, flash-attn) for sparse convolution and attention. The TPU port uses gather-matmul convolution with no custom Pallas kernels; a Pallas sparse convolution is the obvious next step for the decoders.',
     'TPU timings use the default fp32 matmul precision (one bf16 pass). "highest" brings DINOv3 and the decoders to A100-port accuracy; it cost 5% or less in warm time on the two images where it was measured (initial port).',
     'Batched guidance changes the grouping of computation, not the math; the A100 original could adopt it too, so part of the optimized gain is algorithmic rather than TPU-specific. The other changes are TPU-specific.',
-    'The first-seen figure for the optimized port depends on how much of the bucket grid the warm-up covered (6 unrelated images, 20 minutes, here); a long-running server would see fewer compiles, a fresh process more. The A100 original and the initial TPU port had a single warmup image, so the first-seen comparison is not symmetric (it favours the optimized TPU).',
-    'Free-running outputs differ slightly between platforms (thresholded decisions such as occupancy), so per-image workloads differ by up to ~10%. The scaling charts and teacher-forced parity control for this.',
+    'The first-seen figure for the optimized port depends on how much of the bucket grid the warm-up covered (6 unrelated images, 24 minutes elapsed, here); a long-running server would see fewer compiles, a fresh process more. The A100 original and the initial TPU port had a single warmup image, so the first-seen comparison is not symmetric (it favours the optimized TPU).',
+    'Thresholded occupancy changes downstream work. On image 2 the archived optimized TPU produced 20.4% more texture voxels than upstream A100. Teacher-forced metrics quantify agreement within individual stages.',
     'Cost per asset uses on-demand list prices and excludes host time outside the timed stages (model loading, ~1.5–2.5 minutes per process).',
     'TPU v7 (Ironwood, 192 GB HBM per chip) is supported by TorchTPU but the project had no TPU7x quota; it would remove the offload but not the compile or gather costs.',
   ];

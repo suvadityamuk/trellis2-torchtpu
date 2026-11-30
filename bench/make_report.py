@@ -37,6 +37,8 @@ def per_image(rows):
         sw = {k: st.median([r['stages'].get(k, 0.0) for r in warm]) for k in COMPARABLE} if warm else None
         out[i] = {
             'image': rs[0]['image'][:12], 'first': comp(first), 'warm': st.median([comp(r) for r in warm]) if warm else None,
+            'first_wall': first['wall_seconds'],
+            'warm_wall': st.median(r['wall_seconds'] for r in warm) if warm else None,
             'stages_first': {k: first['stages'].get(k, 0.0) for k in COMPARABLE}, 'stages_warm': sw,
             'tokens': next((r.get('hr_tokens') for r in rs if r.get('hr_tokens')), None),
             'vertices': first['num_vertices'], 'peak_mem_gb': max(r['peak_mem_gb'] or 0 for r in rs),
@@ -61,6 +63,8 @@ def main():
         first = [v['first'] for v in pi.values()]
         data['platforms'][key] = {
             'label': label, 'price': price, 'per_image': pi,
+            'first_wall_mean': st.mean(v['first_wall'] for v in pi.values()),
+            'warm_wall_mean': st.mean(v['warm_wall'] for v in pi.values() if v['warm_wall'] is not None),
             'warm_median': st.median(warm), 'warm_mean': st.mean(warm),
             'first_median': st.median(first), 'first_mean': st.mean(first),
             'cost_per_asset': st.mean(warm) * price / 3600,
@@ -98,6 +102,38 @@ def main():
         'tpu_env': load('tpu_v1/env.json'), 'gpu_env': load('a100_v1/upstream/env.json'),
         'tpu_opt_env': load('tpu_opt/env.json'),
     }
+
+    release = load('release_validation/optimized/runs.jsonl') or []
+    replay = load('release_validation/parity_tpu.json') or {}
+    expected = {(r['image_idx'], r['image'], r['run']) for r in load(runs['a100_upstream'][0])
+                if r['seed'] == 0 and r['run'] in (0, 1)}
+    measured = {(r['image_idx'], r['image'], r['run']) for r in release
+                if r['seed'] == 0 and r['impl'] == 'port' and r['device'] == 'tpu'
+                and r['pipeline_type'] == '1024_cascade'}
+    complete = measured == expected and len(release) == len(expected)
+    checks = [r for r in release if r['run'] == 1 and 'final_asset_pass' in r]
+    candidate = {
+        'timed_rows': len(release), 'complete': complete,
+        'assets_checked': len(checks), 'assets_passed': sum(r['final_asset_pass'] for r in checks),
+        'stages_checked': len(replay.get('results', {})), 'stage_failures': len(replay.get('failures', {})),
+        'stages_passed': replay.get('passed', False),
+    }
+    if complete:
+        paired = per_image(release)
+        candidate['warm_speed'] = st.geometric_mean(base[i]['warm'] / row['warm'] for i, row in paired.items())
+        candidate['warm_mean'] = st.mean(row['warm'] for row in paired.values())
+        candidate['warm_median'] = st.median(row['warm'] for row in paired.values())
+        candidate['warm_wall_mean'] = st.mean(row['warm_wall'] for row in paired.values())
+        candidate['first_mean'] = st.mean(row['first'] for row in paired.values())
+        candidate['first_wall_mean'] = st.mean(row['first_wall'] for row in paired.values())
+    data['parity']['tpu_corrected'] = replay.get('results')
+    candidate['assets'] = [
+        dict(image=r['image'][:12], fscore=r['final_asset']['geometry']['fscore@0.005'],
+             tex_iou=r['final_asset']['texture']['iou'], tex_l2=r['final_asset']['texture'].get('rel_l2'),
+             passed=r['final_asset_pass'])
+        for r in checks
+    ]
+    data['release_validation'] = candidate
 
     os.makedirs(os.path.join(ROOT, 'report'), exist_ok=True)
     tpl = open(os.path.join(ROOT, 'report', 'template.html')).read()
