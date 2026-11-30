@@ -133,14 +133,16 @@ On the corrected TPU port, every measured output had a nonempty mesh, finite ver
 
 ## Citation
 
-For the original model, cite Xiang et al., *Native and Compact Structured Latents for 3D Generation* (2025). For the TPU measurements, cite this repository and the commit used for the comparison. [Paper](https://arxiv.org/abs/2512.14692) · [TorchTPU benchmark repository](https://github.com/suvadityamuk/trellis2-torchtpu)
+To cite this implementation and its TPU benchmark results, use the BibTeX entry below. The link points to the revision containing the reported measurements.
 
 ```bibtex
-@article{xiang2025trellis2,
-  title   = {Native and Compact Structured Latents for 3D Generation},
-  author  = {Xiang, Jianfeng and Chen, Xiaoxue and Xu, Sicheng and Wang, Ruicheng and Lv, Zelong and Deng, Yu and Zhu, Hongyuan and Dong, Yue and Zhao, Hao and Yuan, Nicholas Jing and Yang, Jiaolong},
-  journal = {arXiv preprint arXiv:2512.14692},
-  year    = {2025}
+@misc{mukherjee2026trellis2torchtpu,
+  author       = {Mukherjee, Suvaditya},
+  title        = {{TRELLIS.2} on {TorchTPU}},
+  year         = {2026},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/suvadityamuk/trellis2-torchtpu/tree/e5818d3a396743b65791e7d734788dfbbd6db000},
+  note         = {Benchmark revision e5818d3}
 }
 ```
 
